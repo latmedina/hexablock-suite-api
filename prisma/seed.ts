@@ -54,10 +54,8 @@ async function seedSampleLevels(): Promise<void> {
             ],
           },
         ],
-        starThresholds: {
-          three: { moves: 1, timeMs: 10000 },
-          two: { moves: 2, timeMs: 20000 },
-        },
+        solution: [{ pieceId: 'p1', rotation: 0, anchor: { q: 0, r: 0 } }],
+        timeLimitSec: 30,
       },
     },
   });
@@ -74,16 +72,16 @@ async function seedSampleLevels(): Promise<void> {
       version: 1,
       spec: {
         radius: 2,
-        clearThreshold: 10,
-        targetGoals: 3,
-        colors: ['red', 'blue', 'green'],
+        colors: ['red', 'blue'],
+        goals: 2,
+        seed: 1101,
+        blocked: [],
         initialStacks: [
           {
-            coord: { q: 0, r: 0 },
-            tiles: ['red', 'red', 'red', 'red', 'red'],
+            at: { q: 1, r: 0 },
+            tiles: ['red', 'red'],
           },
         ],
-        traySeed: 101,
       },
     },
   });

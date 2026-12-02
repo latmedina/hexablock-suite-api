@@ -31,6 +31,7 @@ CREATE TABLE "level_progresses" (
     "id" TEXT NOT NULL,
     "progress_id" TEXT NOT NULL,
     "level_id" TEXT NOT NULL,
+    "completed" BOOLEAN NOT NULL DEFAULT false,
     "stars" INTEGER NOT NULL DEFAULT 0,
     "best_score" INTEGER NOT NULL DEFAULT 0,
 

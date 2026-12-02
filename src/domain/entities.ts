@@ -29,6 +29,7 @@ export interface Progress {
 
 export interface LevelProgress {
   readonly levelId: string;
+  readonly completed: boolean;
   readonly stars: number;
   readonly bestScore: number;
 }

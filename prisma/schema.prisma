@@ -42,6 +42,7 @@ model LevelProgress {
   id         String   @id @default(uuid())
   progressId String   @map("progress_id")
   levelId    String   @map("level_id")
+  completed  Boolean  @default(false)
   stars      Int      @default(0)
   bestScore  Int      @default(0) @map("best_score")
   progress   Progress @relation(fields: [progressId], references: [id], onDelete: Cascade)
