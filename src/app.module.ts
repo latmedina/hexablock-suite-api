@@ -29,6 +29,7 @@ import {
   UPSERT_LEVEL_USE_CASE,
   USER_REPOSITORY,
 } from './adapters/tokens';
+import { ErrorHandlingUseCaseDecorator } from './application/aspects/ErrorHandlingUseCaseDecorator';
 import {
   CacheInvalidatingUseCaseDecorator,
   CachingUseCaseDecorator,
@@ -139,7 +140,11 @@ type LeaderboardCache = CachingUseCaseDecorator<
         clock: IClock,
       ) =>
         new LoggingUseCaseDecorator(
-          new RegisterUserUseCase(users, hasher, tokens),
+          new ErrorHandlingUseCaseDecorator(
+            new RegisterUserUseCase(users, hasher, tokens),
+            'RegisterUserUseCase',
+            logger,
+          ),
           'RegisterUserUseCase',
           logger,
           clock,
@@ -164,7 +169,11 @@ type LeaderboardCache = CachingUseCaseDecorator<
         clock: IClock,
       ) =>
         new LoggingUseCaseDecorator(
-          new LoginUserUseCase(users, hasher, tokens),
+          new ErrorHandlingUseCaseDecorator(
+            new LoginUserUseCase(users, hasher, tokens),
+            'LoginUserUseCase',
+            logger,
+          ),
           'LoginUserUseCase',
           logger,
           clock,
