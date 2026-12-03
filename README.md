@@ -184,7 +184,7 @@ TEST_DATABASE_URL=postgresql://hexablock:hexablock@localhost:5432/hexablock npm 
 
 ## AI Usage Documentation
 
-All significant AI-assisted design, implementation, and testing tasks are transparently logged with prompts, outputs, human edits, and lessons learned in [`AI_USAGE.md`](AI_USAGE.md). Agent rules and architecture constraints are documented in [`AGENTS.md`](AGENTS.md).
+All significant AI-assisted design, implementation, and testing tasks are transparently logged with prompts, outputs, human edits, and lessons learned in [`AI_USAGE.md`](AI_USAGE.md). Agent rules and architecture constraints are documented in [`AGENTS.md`](AGENTS.md), plus one `AGENTS.md` per module; module map, owners and supported tools are in [docs/agents/README.md](docs/agents/README.md).
 
 ## Contributing
 
@@ -192,12 +192,8 @@ All significant AI-assisted design, implementation, and testing tasks are transp
 - **Pull Requests:** Every issue gets its own PR targeting `develop` with `Closes #<issue>`, passing GitHub Actions CI (`quality` + `commitlint`), and at least **1 peer approval**. Squash merge into `develop`.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org) in English using allowed scopes from [`commitlint.config.js`](commitlint.config.js) (e.g., `feat(leaderboard): implement POST /scores, GET /leaderboard and cache aspect`).
 - **Tests:** AAA structure (`// Arrange`, `// Act`, `// Assert`) and `should_<expected>_when_<condition>` naming convention.
-See [AI_USAGE.md](AI_USAGE.md). Rules for AI agents: [AGENTS.md](AGENTS.md), plus one `AGENTS.md` per module. Module map, owners and supported tools (Claude Code, Codex, Gemini CLI, OpenRouter models): [docs/agents/README.md](docs/agents/README.md).
-- Branches: `main` (releases, protected), `develop` (integration, protected), `dev/<member>` (personal work).
-- PR from `dev/<member>` to `develop` at least every 2–3 days; one approval from another member and green CI. Squash merge.
-- Commits follow [Conventional Commits](https://www.conventionalcommits.org) in English, validated by commitlint.
-- Test names follow `should_<expected>_when_<condition>` (`npm run lint:tests`).
-- Module owners review changes to their module ([CODEOWNERS](.github/CODEOWNERS)).
+- **Test names:** checked with `npm run lint:tests`.
+- **Owners:** module owners review changes to their module ([CODEOWNERS](.github/CODEOWNERS)).
 
 ## License
 
