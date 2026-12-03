@@ -1,20 +1,30 @@
 import { Module } from '@nestjs/common';
 import { AuthController } from './adapters/controllers/auth.controller';
 import { HealthController } from './adapters/controllers/health.controller';
+import { LeaderboardController } from './adapters/controllers/leaderboard.controller';
 import { AdminRoleGuard, JwtAuthGuard } from './adapters/guards/jwt-auth.guard';
+import { PrismaLeaderboardRepository } from './adapters/repositories/prisma-leaderboard.repository';
 import { PrismaUserRepository } from './adapters/repositories/prisma-user.repository';
 import {
   CLOCK_PORT,
+  GET_LEADERBOARD_USE_CASE,
+  LEADERBOARD_REPOSITORY,
   LOGGER_PORT,
   LOGIN_USER_USE_CASE,
   PASSWORD_HASHER,
   REGISTER_USER_USE_CASE,
+  SUBMIT_SCORE_USE_CASE,
   TOKEN_SERVICE,
   USER_REPOSITORY,
 } from './adapters/tokens';
+import {
+  CacheInvalidatingUseCaseDecorator,
+  CachingUseCaseDecorator,
+} from './application/aspects/CachingUseCaseDecorator';
 import { LoggingUseCaseDecorator } from './application/aspects/LoggingUseCaseDecorator';
 import type {
   IClock,
+  ILeaderboardRepository,
   ILogger,
   IPasswordHasher,
   ITokenService,
@@ -22,6 +32,12 @@ import type {
 } from './application/ports';
 import { LoginUserUseCase } from './application/use-cases/auth/LoginUserUseCase';
 import { RegisterUserUseCase } from './application/use-cases/auth/RegisterUserUseCase';
+import {
+  GetLeaderboardUseCase,
+  type GetLeaderboardInput,
+} from './application/use-cases/leaderboard/GetLeaderboardUseCase';
+import { SubmitScoreUseCase } from './application/use-cases/leaderboard/SubmitScoreUseCase';
+import type { LeaderboardResult } from './domain/leaderboard';
 import { JwtTokenService } from './infrastructure/auth/jwt-token.service';
 import { ScryptPasswordHasher } from './infrastructure/auth/scrypt-password-hasher';
 import { SystemClock } from './infrastructure/clock/system-clock';
@@ -29,9 +45,18 @@ import { loadAppConfig } from './infrastructure/config/env.config';
 import { ConsoleLogger } from './infrastructure/logging/console-logger';
 import { PrismaService } from './infrastructure/persistence/prisma.service';
 
+/** Cached GetLeaderboard results live this long unless a new score invalidates them first. */
+const LEADERBOARD_CACHE_TTL_MS = 30_000;
+const LEADERBOARD_CACHE = Symbol('LEADERBOARD_CACHE');
+
+type LeaderboardCache = CachingUseCaseDecorator<
+  GetLeaderboardInput,
+  LeaderboardResult
+>;
+
 /** Composition root: wires application ports to adapters and wraps use cases with AOP aspects. */
 @Module({
-  controllers: [HealthController, AuthController],
+  controllers: [HealthController, AuthController, LeaderboardController],
   providers: [
     PrismaService,
     JwtAuthGuard,
@@ -110,6 +135,66 @@ import { PrismaService } from './infrastructure/persistence/prisma.service';
           clock,
           undefined,
           (output) => ({ userId: output.user.id, role: output.user.role }),
+        ),
+    },
+    {
+      provide: LEADERBOARD_REPOSITORY,
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService): ILeaderboardRepository =>
+        new PrismaLeaderboardRepository(prisma),
+    },
+    {
+      provide: LEADERBOARD_CACHE,
+      inject: [LEADERBOARD_REPOSITORY, CLOCK_PORT],
+      useFactory: (
+        leaderboard: ILeaderboardRepository,
+        clock: IClock,
+      ): LeaderboardCache =>
+        new CachingUseCaseDecorator(
+          new GetLeaderboardUseCase(leaderboard),
+          clock,
+          LEADERBOARD_CACHE_TTL_MS,
+          (input) =>
+            `${input.gameId ?? ''}|${input.levelId ?? ''}|${input.limit ?? ''}`,
+        ),
+    },
+    {
+      provide: GET_LEADERBOARD_USE_CASE,
+      inject: [LEADERBOARD_CACHE, LOGGER_PORT, CLOCK_PORT],
+      useFactory: (cache: LeaderboardCache, logger: ILogger, clock: IClock) =>
+        new LoggingUseCaseDecorator(
+          cache,
+          'GetLeaderboardUseCase',
+          logger,
+          clock,
+          (input) => ({ gameId: input.gameId, levelId: input.levelId }),
+          (output) => ({ entries: output.entries.length }),
+        ),
+    },
+    {
+      provide: SUBMIT_SCORE_USE_CASE,
+      inject: [
+        LEADERBOARD_REPOSITORY,
+        LEADERBOARD_CACHE,
+        LOGGER_PORT,
+        CLOCK_PORT,
+      ],
+      useFactory: (
+        leaderboard: ILeaderboardRepository,
+        cache: LeaderboardCache,
+        logger: ILogger,
+        clock: IClock,
+      ) =>
+        new LoggingUseCaseDecorator(
+          new CacheInvalidatingUseCaseDecorator(
+            new SubmitScoreUseCase(leaderboard, clock),
+            cache,
+          ),
+          'SubmitScoreUseCase',
+          logger,
+          clock,
+          (input) => ({ gameId: input.gameId, levelId: input.levelId }),
+          (output) => ({ gameId: output.gameId, score: output.score }),
         ),
     },
   ],
