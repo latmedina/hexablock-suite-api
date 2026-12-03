@@ -240,6 +240,32 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
 
+  /levels:
+    get:
+      tags: [Levels]
+      summary: List level definitions for a gameId query parameter ordered by level order
+      operationId: listLevelsByQuery
+      parameters:
+        - name: gameId
+          in: query
+          required: true
+          description: Mandatory game variant identifier
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: '^[a-z0-9-]+$'
+            example: hexa-sort
+      responses:
+        '200':
+          description: Ordered list of generic LevelDefinition<TSpec> objects
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LevelListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
   /levels/{gameId}:
     parameters:
       - $ref: '#/components/parameters/GameIdPath'
@@ -310,6 +336,21 @@ paths:
           minLength: 1
           maxLength: 64
           example: sort-01
+    get:
+      tags: [Levels]
+      summary: Get a single generic level definition by gameId and levelId
+      operationId: getLevel
+      responses:
+        '200':
+          description: Matching generic LevelDefinition<TSpec>
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LevelDefinition'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
     put:
       tags: [Levels]
       summary: Create or update a level definition (admin only)

@@ -2,16 +2,22 @@ import { Module } from '@nestjs/common';
 import { AuthController } from './adapters/controllers/auth.controller';
 import { HealthController } from './adapters/controllers/health.controller';
 import { LeaderboardController } from './adapters/controllers/leaderboard.controller';
+import { LevelsController } from './adapters/controllers/levels.controller';
 import { ProgressController } from './adapters/controllers/progress.controller';
 import { AdminRoleGuard, JwtAuthGuard } from './adapters/guards/jwt-auth.guard';
 import { PrismaLeaderboardRepository } from './adapters/repositories/prisma-leaderboard.repository';
+import { PrismaLevelRepository } from './adapters/repositories/prisma-level.repository';
 import { PrismaProgressRepository } from './adapters/repositories/prisma-progress.repository';
 import { PrismaUserRepository } from './adapters/repositories/prisma-user.repository';
 import {
   CLOCK_PORT,
   GET_LEADERBOARD_USE_CASE,
+  GET_LEVEL_USE_CASE,
   GET_PROGRESS_USE_CASE,
   LEADERBOARD_REPOSITORY,
+  LEVEL_REPOSITORY,
+  LEVEL_SPEC_REGISTRY,
+  LIST_LEVELS_USE_CASE,
   LOGGER_PORT,
   LOGIN_USER_USE_CASE,
   PASSWORD_HASHER,
@@ -20,6 +26,7 @@ import {
   SUBMIT_SCORE_USE_CASE,
   SYNC_PROGRESS_USE_CASE,
   TOKEN_SERVICE,
+  UPSERT_LEVEL_USE_CASE,
   USER_REPOSITORY,
 } from './adapters/tokens';
 import {
@@ -30,6 +37,7 @@ import { LoggingUseCaseDecorator } from './application/aspects/LoggingUseCaseDec
 import type {
   IClock,
   ILeaderboardRepository,
+  ILevelRepository,
   ILogger,
   IPasswordHasher,
   IProgressRepository,
@@ -43,9 +51,16 @@ import {
   type GetLeaderboardInput,
 } from './application/use-cases/leaderboard/GetLeaderboardUseCase';
 import { SubmitScoreUseCase } from './application/use-cases/leaderboard/SubmitScoreUseCase';
+import { GetLevelUseCase } from './application/use-cases/levels/GetLevelUseCase';
+import { ListLevelsUseCase } from './application/use-cases/levels/ListLevelsUseCase';
+import { UpsertLevelUseCase } from './application/use-cases/levels/UpsertLevelUseCase';
 import { GetProgressUseCase } from './application/use-cases/progress/GetProgressUseCase';
 import { SyncProgressUseCase } from './application/use-cases/progress/SyncProgressUseCase';
 import type { LeaderboardResult } from './domain/leaderboard';
+import {
+  createDefaultLevelSpecRegistry,
+  type LevelSpecValidatorRegistry,
+} from './domain/levels';
 import { JwtTokenService } from './infrastructure/auth/jwt-token.service';
 import { ScryptPasswordHasher } from './infrastructure/auth/scrypt-password-hasher';
 import { SystemClock } from './infrastructure/clock/system-clock';
@@ -69,6 +84,7 @@ type LeaderboardCache = CachingUseCaseDecorator<
     AuthController,
     ProgressController,
     LeaderboardController,
+    LevelsController,
   ],
   providers: [
     PrismaService,
@@ -257,6 +273,69 @@ type LeaderboardCache = CachingUseCaseDecorator<
           clock,
           (input) => ({ gameId: input.gameId, levelId: input.levelId }),
           (output) => ({ gameId: output.gameId, score: output.score }),
+        ),
+    },
+    {
+      provide: LEVEL_REPOSITORY,
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService): ILevelRepository =>
+        new PrismaLevelRepository(prisma),
+    },
+    {
+      provide: LEVEL_SPEC_REGISTRY,
+      useFactory: (): LevelSpecValidatorRegistry =>
+        createDefaultLevelSpecRegistry(),
+    },
+    {
+      provide: LIST_LEVELS_USE_CASE,
+      inject: [LEVEL_REPOSITORY, LOGGER_PORT, CLOCK_PORT],
+      useFactory: (levels: ILevelRepository, logger: ILogger, clock: IClock) =>
+        new LoggingUseCaseDecorator(
+          new ListLevelsUseCase(levels),
+          'ListLevelsUseCase',
+          logger,
+          clock,
+          (input) => ({ gameId: input.gameId }),
+          (output) => ({ count: output.levels.length }),
+        ),
+    },
+    {
+      provide: GET_LEVEL_USE_CASE,
+      inject: [LEVEL_REPOSITORY, LOGGER_PORT, CLOCK_PORT],
+      useFactory: (levels: ILevelRepository, logger: ILogger, clock: IClock) =>
+        new LoggingUseCaseDecorator(
+          new GetLevelUseCase(levels),
+          'GetLevelUseCase',
+          logger,
+          clock,
+          (input) => ({ gameId: input.gameId, levelId: input.levelId }),
+          (output) => ({ version: output.version }),
+        ),
+    },
+    {
+      provide: UPSERT_LEVEL_USE_CASE,
+      inject: [LEVEL_REPOSITORY, LEVEL_SPEC_REGISTRY, LOGGER_PORT, CLOCK_PORT],
+      useFactory: (
+        levels: ILevelRepository,
+        specRegistry: LevelSpecValidatorRegistry,
+        logger: ILogger,
+        clock: IClock,
+      ) =>
+        new LoggingUseCaseDecorator(
+          new UpsertLevelUseCase(levels, specRegistry),
+          'UpsertLevelUseCase',
+          logger,
+          clock,
+          (input) => ({
+            gameId: input.gameId,
+            levelId: input.levelId,
+            version: input.version,
+          }),
+          (output) => ({
+            gameId: output.gameId,
+            levelId: output.levelId,
+            version: output.version,
+          }),
         ),
     },
   ],

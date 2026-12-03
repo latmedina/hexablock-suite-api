@@ -1,6 +1,7 @@
 import 'dotenv/config';
-import { PrismaClient, UserRole } from '@prisma/client';
+import { type Prisma, PrismaClient, UserRole } from '@prisma/client';
 import { ScryptPasswordHasher } from '../src/infrastructure/auth/scrypt-password-hasher';
+import { loadValidatedSeedLevels } from './seed-levels';
 
 const prisma = new PrismaClient();
 const hasher = new ScryptPasswordHasher();
@@ -29,68 +30,38 @@ async function seedAdmin(): Promise<void> {
   console.log('Seeded development admin account.');
 }
 
-async function seedSampleLevels(): Promise<void> {
-  await prisma.level.upsert({
-    where: {
-      game_level_unique: { gameId: 'hexa-fit', levelId: 'fit-01' },
-    },
-    update: {},
-    create: {
-      gameId: 'hexa-fit',
-      levelId: 'fit-01',
-      order: 1,
-      version: 1,
-      spec: {
-        cells: [
-          { q: 0, r: 0 },
-          { q: 1, r: 0 },
-        ],
-        pieces: [
-          {
-            id: 'p1',
-            cells: [
-              { q: 0, r: 0 },
-              { q: 1, r: 0 },
-            ],
-          },
-        ],
-        solution: [{ pieceId: 'p1', rotation: 0, anchor: { q: 0, r: 0 } }],
-        timeLimitSec: 30,
-      },
-    },
-  });
+async function seedLevels(): Promise<void> {
+  const levels = loadValidatedSeedLevels();
 
-  await prisma.level.upsert({
-    where: {
-      game_level_unique: { gameId: 'hexa-sort', levelId: 'sort-01' },
-    },
-    update: {},
-    create: {
-      gameId: 'hexa-sort',
-      levelId: 'sort-01',
-      order: 1,
-      version: 1,
-      spec: {
-        radius: 2,
-        colors: ['red', 'blue'],
-        goals: 2,
-        seed: 1101,
-        blocked: [],
-        initialStacks: [
-          {
-            at: { q: 1, r: 0 },
-            tiles: ['red', 'red'],
-          },
-        ],
+  for (const level of levels) {
+    await prisma.level.upsert({
+      where: {
+        game_level_unique: {
+          gameId: level.gameId,
+          levelId: level.levelId,
+        },
       },
-    },
-  });
-  console.log('Seeded starter sample levels (fit-01, sort-01).');
+      update: {
+        order: level.order,
+        version: level.version,
+        spec: level.spec as Prisma.InputJsonValue,
+      },
+      create: {
+        gameId: level.gameId,
+        levelId: level.levelId,
+        order: level.order,
+        version: level.version,
+        spec: level.spec as Prisma.InputJsonValue,
+      },
+    });
+  }
+
+  console.log(`Seeded ${levels.length} validated levels (15 Fit + 10 Sort).`);
 }
 
 async function main(): Promise<void> {
   await seedAdmin();
-  await seedSampleLevels();
+  await seedLevels();
 }
 
 main()
