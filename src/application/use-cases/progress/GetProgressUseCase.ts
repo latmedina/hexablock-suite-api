@@ -1,0 +1,27 @@
+import type { GameId, Progress } from '../../../domain/entities';
+import { NotFoundError } from '../../../domain/errors';
+import { validateGameId } from '../../../domain/progress';
+import type { IProgressRepository } from '../../ports';
+import type { IUseCase } from '../IUseCase';
+
+export interface GetProgressInput {
+  readonly userId: string;
+  readonly gameId: GameId;
+}
+
+/** Retrieves the authenticated user's progress for a single gameId. */
+export class GetProgressUseCase implements IUseCase<
+  GetProgressInput,
+  Progress
+> {
+  constructor(private readonly progresses: IProgressRepository) {}
+
+  async execute(input: GetProgressInput): Promise<Progress> {
+    const gameId = validateGameId(input.gameId);
+    const progress = await this.progresses.get(input.userId, gameId);
+    if (!progress) {
+      throw new NotFoundError(`Progress for game ${gameId} was not found`);
+    }
+    return progress;
+  }
+}

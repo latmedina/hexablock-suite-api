@@ -19,13 +19,15 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:unit": "jest --selectProjects unit",
     "test:integration": "jest --selectProjects integration",
+    "test:contract": "jest --selectProjects contract",
     "lint:arch": "depcruise src --config .dependency-cruiser.js",
     "prepare": "husky",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "ts-node prisma/seed.ts",
-    "lint:check": "eslint \"{src,test}/**/*.ts\""
+    "lint:check": "eslint \"{src,test}/**/*.ts\"",
+    "lint:tests": "node scripts/check-test-names.mjs test"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
@@ -95,6 +97,22 @@
         "rootDir": ".",
         "testMatch": [
           "**/test/integration/**/*.int-spec.ts"
+        ],
+        "transform": {
+          "^.+\\.ts$": "ts-jest"
+        },
+        "testEnvironment": "node",
+        "moduleFileExtensions": [
+          "js",
+          "json",
+          "ts"
+        ]
+      },
+      {
+        "displayName": "contract",
+        "rootDir": ".",
+        "testMatch": [
+          "**/test/contract/**/*.pact.ts"
         ],
         "transform": {
           "^.+\\.ts$": "ts-jest"

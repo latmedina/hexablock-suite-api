@@ -26,6 +26,6 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     nodeEnv,
     jwtSecret:
       rawSecret && rawSecret.length > 0 ? rawSecret : DEFAULT_DEV_JWT_SECRET,
-    jwtExpiresIn: env.JWT_EXPIRES_IN?.trim() || '15m',
+    jwtExpiresIn: env.JWT_EXPIRES_IN?.trim() || '7d',
   };
 }
