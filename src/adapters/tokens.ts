@@ -12,3 +12,5 @@ export const PRISMA_CLIENT = Symbol('PRISMA_CLIENT');
 
 export const REGISTER_USER_USE_CASE = Symbol('REGISTER_USER_USE_CASE');
 export const LOGIN_USER_USE_CASE = Symbol('LOGIN_USER_USE_CASE');
+export const GET_PROGRESS_USE_CASE = Symbol('GET_PROGRESS_USE_CASE');
+export const SYNC_PROGRESS_USE_CASE = Symbol('SYNC_PROGRESS_USE_CASE');
