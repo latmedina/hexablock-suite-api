@@ -12,6 +12,7 @@ import {
   TOKEN_SERVICE,
   USER_REPOSITORY,
 } from './adapters/tokens';
+import { ErrorHandlingUseCaseDecorator } from './application/aspects/ErrorHandlingUseCaseDecorator';
 import { LoggingUseCaseDecorator } from './application/aspects/LoggingUseCaseDecorator';
 import type {
   IClock,
@@ -79,7 +80,11 @@ import { PrismaService } from './infrastructure/persistence/prisma.service';
         clock: IClock,
       ) =>
         new LoggingUseCaseDecorator(
-          new RegisterUserUseCase(users, hasher, tokens),
+          new ErrorHandlingUseCaseDecorator(
+            new RegisterUserUseCase(users, hasher, tokens),
+            'RegisterUserUseCase',
+            logger,
+          ),
           'RegisterUserUseCase',
           logger,
           clock,
@@ -104,7 +109,11 @@ import { PrismaService } from './infrastructure/persistence/prisma.service';
         clock: IClock,
       ) =>
         new LoggingUseCaseDecorator(
-          new LoginUserUseCase(users, hasher, tokens),
+          new ErrorHandlingUseCaseDecorator(
+            new LoginUserUseCase(users, hasher, tokens),
+            'LoginUserUseCase',
+            logger,
+          ),
           'LoginUserUseCase',
           logger,
           clock,

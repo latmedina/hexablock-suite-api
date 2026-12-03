@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:unit": "jest --selectProjects unit",
     "test:integration": "jest --selectProjects integration",
+    "test:contract": "jest --selectProjects contract",
     "lint:arch": "depcruise src --config .dependency-cruiser.js",
     "prepare": "husky",
     "postinstall": "prisma generate",
@@ -95,6 +96,22 @@
         "rootDir": ".",
         "testMatch": [
           "**/test/integration/**/*.int-spec.ts"
+        ],
+        "transform": {
+          "^.+\\.ts$": "ts-jest"
+        },
+        "testEnvironment": "node",
+        "moduleFileExtensions": [
+          "js",
+          "json",
+          "ts"
+        ]
+      },
+      {
+        "displayName": "contract",
+        "rootDir": ".",
+        "testMatch": [
+          "**/test/contract/**/*.pact.ts"
         ],
         "transform": {
           "^.+\\.ts$": "ts-jest"

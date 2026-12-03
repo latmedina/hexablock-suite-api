@@ -58,5 +58,88 @@ export function configureApp(app: INestApplication): void {
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);
+  document.components = {
+    ...document.components,
+    responses: {
+      ...document.components?.responses,
+      BadRequest: {
+        description: 'Validation error (RFC 7807 application/problem+json)',
+        content: {
+          'application/problem+json': {
+            example: {
+              type: 'https://hexablock.dev/problems/validation-error',
+              title: 'Validation Error',
+              status: 400,
+              detail: 'Request validation failed',
+              instance: '/auth/register',
+              errors: [
+                {
+                  field: 'password',
+                  message:
+                    'password must be longer than or equal to 8 characters',
+                },
+              ],
+            },
+          },
+        },
+      },
+      Unauthorized: {
+        description: 'Missing or invalid credentials / JWT (RFC 7807)',
+        content: {
+          'application/problem+json': {
+            example: {
+              type: 'https://hexablock.dev/problems/unauthorized',
+              title: 'Unauthorized',
+              status: 401,
+              detail: 'Invalid email or password',
+              instance: '/auth/login',
+            },
+          },
+        },
+      },
+      Forbidden: {
+        description: 'Authenticated user lacks required permissions (RFC 7807)',
+        content: {
+          'application/problem+json': {
+            example: {
+              type: 'https://hexablock.dev/problems/forbidden',
+              title: 'Forbidden',
+              status: 403,
+              detail: 'Admin privileges are required to modify levels',
+              instance: '/levels/hexa-sort/sort-01',
+            },
+          },
+        },
+      },
+      NotFound: {
+        description: 'Requested resource does not exist (RFC 7807)',
+        content: {
+          'application/problem+json': {
+            example: {
+              type: 'https://hexablock.dev/problems/not-found',
+              title: 'Not Found',
+              status: 404,
+              detail: 'Progress for game hexa-sort was not found',
+              instance: '/progress/hexa-sort',
+            },
+          },
+        },
+      },
+      Conflict: {
+        description: 'Resource already exists (RFC 7807)',
+        content: {
+          'application/problem+json': {
+            example: {
+              type: 'https://hexablock.dev/problems/conflict',
+              title: 'Conflict',
+              status: 409,
+              detail: 'An account with this email already exists',
+              instance: '/auth/register',
+            },
+          },
+        },
+      },
+    },
+  };
   SwaggerModule.setup('docs', app, document);
 }

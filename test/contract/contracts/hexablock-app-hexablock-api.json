@@ -1,0 +1,143 @@
+{
+  "consumer": { "name": "hexablock-suite-app" },
+  "provider": { "name": "hexablock-suite-api" },
+  "interactions": [
+    {
+      "description": "health liveness check returns ok",
+      "providerState": "service is running",
+      "request": {
+        "method": "GET",
+        "path": "/health"
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json" },
+        "body": { "status": "ok" }
+      }
+    },
+    {
+      "description": "register a new player account returns 201 and JWT",
+      "providerState": "email is not registered",
+      "request": {
+        "method": "POST",
+        "path": "/auth/register",
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "email": "pact-player@example.com",
+          "password": "StrongPassword123"
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "accessToken": "<string>",
+          "user": {
+            "id": "<string>",
+            "email": "pact-player@example.com",
+            "role": "player",
+            "createdAt": "<string>"
+          }
+        }
+      }
+    },
+    {
+      "description": "register with duplicate email returns RFC 7807 409",
+      "providerState": "player pact-existing@example.com exists",
+      "request": {
+        "method": "POST",
+        "path": "/auth/register",
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "email": "pact-existing@example.com",
+          "password": "StrongPassword123"
+        }
+      },
+      "response": {
+        "status": 409,
+        "headers": { "content-type": "application/problem+json" },
+        "body": {
+          "type": "https://hexablock.dev/problems/conflict",
+          "title": "Conflict",
+          "status": 409,
+          "instance": "/auth/register"
+        }
+      }
+    },
+    {
+      "description": "login with valid credentials returns 200 and JWT",
+      "providerState": "player pact-existing@example.com exists",
+      "request": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "email": "pact-existing@example.com",
+          "password": "StrongPassword123"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "accessToken": "<string>",
+          "user": {
+            "id": "<string>",
+            "email": "pact-existing@example.com",
+            "role": "player",
+            "createdAt": "<string>"
+          }
+        }
+      }
+    },
+    {
+      "description": "login with wrong password returns RFC 7807 401",
+      "providerState": "player pact-existing@example.com exists",
+      "request": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "email": "pact-existing@example.com",
+          "password": "WrongPassword999"
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": { "content-type": "application/problem+json" },
+        "body": {
+          "type": "https://hexablock.dev/problems/unauthorized",
+          "title": "Unauthorized",
+          "status": 401,
+          "instance": "/auth/login"
+        }
+      }
+    },
+    {
+      "description": "register with short password returns RFC 7807 400",
+      "providerState": "service is running",
+      "request": {
+        "method": "POST",
+        "path": "/auth/register",
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "email": "short@example.com",
+          "password": "123"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": { "content-type": "application/problem+json" },
+        "body": {
+          "type": "https://hexablock.dev/problems/validation-error",
+          "title": "Validation Error",
+          "status": 400,
+          "instance": "/auth/register"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": { "version": "2.0.0" }
+  }
+}
