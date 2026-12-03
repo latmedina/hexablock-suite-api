@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PLAYER
+  ADMIN
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  role         UserRole   @default(PLAYER)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  progresses   Progress[]
+  scores       Score[]
+
+  @@map("users")
+}
+
+model Progress {
+  id        String          @id @default(uuid())
+  userId    String          @map("user_id")
+  gameId    String          @map("game_id")
+  highScore Int             @default(0) @map("high_score")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  levels    LevelProgress[]
+
+  @@unique([userId, gameId], name: "user_game_unique")
+  @@index([gameId])
+  @@map("progresses")
+}
+
+model LevelProgress {
+  id         String   @id @default(uuid())
+  progressId String   @map("progress_id")
+  levelId    String   @map("level_id")
+  completed  Boolean  @default(false)
+  stars      Int      @default(0)
+  bestScore  Int      @default(0) @map("best_score")
+  progress   Progress @relation(fields: [progressId], references: [id], onDelete: Cascade)
+
+  @@unique([progressId, levelId], name: "progress_level_unique")
+  @@map("level_progresses")
+}
+
+model Score {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  gameId     String   @map("game_id")
+  levelId    String?  @map("level_id")
+  score      Int
+  achievedAt DateTime @default(now()) @map("achieved_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([gameId, levelId, score(sort: Desc), achievedAt(sort: Asc)])
+  @@map("scores")
+}
+
+model Level {
+  id        String   @id @default(uuid())
+  gameId    String   @map("game_id")
+  levelId   String   @map("level_id")
+  order     Int
+  version   Int      @default(1)
+  spec      Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([gameId, levelId], name: "game_level_unique")
+  @@index([gameId, order])
+  @@map("levels")
+}
