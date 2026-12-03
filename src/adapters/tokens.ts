@@ -12,3 +12,7 @@ export const PRISMA_CLIENT = Symbol('PRISMA_CLIENT');
 
 export const REGISTER_USER_USE_CASE = Symbol('REGISTER_USER_USE_CASE');
 export const LOGIN_USER_USE_CASE = Symbol('LOGIN_USER_USE_CASE');
+export const LEVEL_SPEC_REGISTRY = Symbol('LEVEL_SPEC_REGISTRY');
+export const LIST_LEVELS_USE_CASE = Symbol('LIST_LEVELS_USE_CASE');
+export const GET_LEVEL_USE_CASE = Symbol('GET_LEVEL_USE_CASE');
+export const UPSERT_LEVEL_USE_CASE = Symbol('UPSERT_LEVEL_USE_CASE');
