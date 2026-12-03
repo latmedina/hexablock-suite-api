@@ -2,18 +2,23 @@ import { Module } from '@nestjs/common';
 import { AuthController } from './adapters/controllers/auth.controller';
 import { HealthController } from './adapters/controllers/health.controller';
 import { LeaderboardController } from './adapters/controllers/leaderboard.controller';
+import { ProgressController } from './adapters/controllers/progress.controller';
 import { AdminRoleGuard, JwtAuthGuard } from './adapters/guards/jwt-auth.guard';
 import { PrismaLeaderboardRepository } from './adapters/repositories/prisma-leaderboard.repository';
+import { PrismaProgressRepository } from './adapters/repositories/prisma-progress.repository';
 import { PrismaUserRepository } from './adapters/repositories/prisma-user.repository';
 import {
   CLOCK_PORT,
   GET_LEADERBOARD_USE_CASE,
+  GET_PROGRESS_USE_CASE,
   LEADERBOARD_REPOSITORY,
   LOGGER_PORT,
   LOGIN_USER_USE_CASE,
   PASSWORD_HASHER,
+  PROGRESS_REPOSITORY,
   REGISTER_USER_USE_CASE,
   SUBMIT_SCORE_USE_CASE,
+  SYNC_PROGRESS_USE_CASE,
   TOKEN_SERVICE,
   USER_REPOSITORY,
 } from './adapters/tokens';
@@ -27,6 +32,7 @@ import type {
   ILeaderboardRepository,
   ILogger,
   IPasswordHasher,
+  IProgressRepository,
   ITokenService,
   IUserRepository,
 } from './application/ports';
@@ -37,6 +43,8 @@ import {
   type GetLeaderboardInput,
 } from './application/use-cases/leaderboard/GetLeaderboardUseCase';
 import { SubmitScoreUseCase } from './application/use-cases/leaderboard/SubmitScoreUseCase';
+import { GetProgressUseCase } from './application/use-cases/progress/GetProgressUseCase';
+import { SyncProgressUseCase } from './application/use-cases/progress/SyncProgressUseCase';
 import type { LeaderboardResult } from './domain/leaderboard';
 import { JwtTokenService } from './infrastructure/auth/jwt-token.service';
 import { ScryptPasswordHasher } from './infrastructure/auth/scrypt-password-hasher';
@@ -56,7 +64,7 @@ type LeaderboardCache = CachingUseCaseDecorator<
 
 /** Composition root: wires application ports to adapters and wraps use cases with AOP aspects. */
 @Module({
-  controllers: [HealthController, AuthController, LeaderboardController],
+  controllers: [HealthController, AuthController, ProgressController, LeaderboardController],
   providers: [
     PrismaService,
     JwtAuthGuard,
@@ -86,6 +94,12 @@ type LeaderboardCache = CachingUseCaseDecorator<
       inject: [PrismaService],
       useFactory: (prisma: PrismaService): IUserRepository =>
         new PrismaUserRepository(prisma),
+    },
+    {
+      provide: PROGRESS_REPOSITORY,
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService): IProgressRepository =>
+        new PrismaProgressRepository(prisma),
     },
     {
       provide: REGISTER_USER_USE_CASE,
@@ -135,6 +149,49 @@ type LeaderboardCache = CachingUseCaseDecorator<
           clock,
           undefined,
           (output) => ({ userId: output.user.id, role: output.user.role }),
+        ),
+    },
+    {
+      provide: GET_PROGRESS_USE_CASE,
+      inject: [PROGRESS_REPOSITORY, LOGGER_PORT, CLOCK_PORT],
+      useFactory: (
+        progresses: IProgressRepository,
+        logger: ILogger,
+        clock: IClock,
+      ) =>
+        new LoggingUseCaseDecorator(
+          new GetProgressUseCase(progresses),
+          'GetProgressUseCase',
+          logger,
+          clock,
+          (input) => ({ gameId: input.gameId }),
+          (output) => ({
+            gameId: output.gameId,
+            levelCount: output.levels.length,
+          }),
+        ),
+    },
+    {
+      provide: SYNC_PROGRESS_USE_CASE,
+      inject: [PROGRESS_REPOSITORY, LOGGER_PORT, CLOCK_PORT],
+      useFactory: (
+        progresses: IProgressRepository,
+        logger: ILogger,
+        clock: IClock,
+      ) =>
+        new LoggingUseCaseDecorator(
+          new SyncProgressUseCase(progresses, clock),
+          'SyncProgressUseCase',
+          logger,
+          clock,
+          (input) => ({
+            gameId: input.gameId,
+            levelCount: input.levels.length,
+          }),
+          (output) => ({
+            gameId: output.gameId,
+            levelCount: output.levels.length,
+          }),
         ),
     },
     {
