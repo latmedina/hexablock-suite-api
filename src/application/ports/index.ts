@@ -4,13 +4,15 @@ import type {
   LevelDefinition,
   Progress,
   User,
+  UserRole,
 } from '../../domain/entities';
 
-/** Ports owned by the application layer; adapters/infrastructure implement them (DIP). DRAFT (P1). */
+/** Ports owned by the application layer; adapters/infrastructure implement them (DIP). */
 
 export interface IUserRepository {
+  findById(id: string): Promise<User | undefined>;
   findByEmail(email: string): Promise<User | undefined>;
-  create(email: string, passwordHash: string): Promise<User>;
+  create(email: string, passwordHash: string, role?: UserRole): Promise<User>;
 }
 
 export interface IProgressRepository {
@@ -38,7 +40,21 @@ export interface IPasswordHasher {
   verify(plain: string, hash: string): Promise<boolean>;
 }
 
+export interface TokenPayload {
+  readonly userId: string;
+  readonly role: UserRole;
+}
+
 export interface ITokenService {
-  sign(userId: string): Promise<string>;
-  verify(token: string): Promise<{ userId: string } | undefined>;
+  sign(payload: TokenPayload): Promise<string>;
+  verify(token: string): Promise<TokenPayload | undefined>;
+}
+
+export interface IClock {
+  now(): Date;
+}
+
+export interface ILogger {
+  info(message: string, context?: Record<string, unknown>): void;
+  error(message: string, context?: Record<string, unknown>): void;
 }

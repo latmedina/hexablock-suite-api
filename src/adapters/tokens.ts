@@ -1,0 +1,14 @@
+/** Dependency Injection tokens owned by the adapters layer (never imports infrastructure). */
+
+export const USER_REPOSITORY = Symbol('USER_REPOSITORY');
+export const PROGRESS_REPOSITORY = Symbol('PROGRESS_REPOSITORY');
+export const LEADERBOARD_REPOSITORY = Symbol('LEADERBOARD_REPOSITORY');
+export const LEVEL_REPOSITORY = Symbol('LEVEL_REPOSITORY');
+export const PASSWORD_HASHER = Symbol('PASSWORD_HASHER');
+export const TOKEN_SERVICE = Symbol('TOKEN_SERVICE');
+export const LOGGER_PORT = Symbol('LOGGER_PORT');
+export const CLOCK_PORT = Symbol('CLOCK_PORT');
+export const PRISMA_CLIENT = Symbol('PRISMA_CLIENT');
+
+export const REGISTER_USER_USE_CASE = Symbol('REGISTER_USER_USE_CASE');
+export const LOGIN_USER_USE_CASE = Symbol('LOGIN_USER_USE_CASE');
