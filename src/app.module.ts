@@ -64,7 +64,12 @@ type LeaderboardCache = CachingUseCaseDecorator<
 
 /** Composition root: wires application ports to adapters and wraps use cases with AOP aspects. */
 @Module({
-  controllers: [HealthController, AuthController, ProgressController, LeaderboardController],
+  controllers: [
+    HealthController,
+    AuthController,
+    ProgressController,
+    LeaderboardController,
+  ],
   providers: [
     PrismaService,
     JwtAuthGuard,
