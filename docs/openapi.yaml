@@ -157,9 +157,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /leaderboard/{gameId}/scores:
-    parameters:
-      - $ref: '#/components/parameters/GameIdPath'
+  /scores:
     post:
       tags: [Leaderboard]
       summary: Submit a score entry to the global leaderboard
@@ -176,10 +174,12 @@ paths:
               endlessScore:
                 summary: Score for endless mode (Hexa Merge)
                 value:
+                  gameId: hexa-merge
                   score: 8192
               levelScore:
                 summary: Score for a specific level (Hexa Sort)
                 value:
+                  gameId: hexa-sort
                   levelId: sort-01
                   score: 1200
       responses:
@@ -194,30 +194,41 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /leaderboard/{gameId}:
-    parameters:
-      - $ref: '#/components/parameters/GameIdPath'
+  /leaderboard:
     get:
       tags: [Leaderboard]
-      summary: Query top scores for a gameId (and optional levelId)
+      summary: Query top scores for a mandatory gameId (and optional levelId)
       description: >
-        Sorted by `score DESC`, tie-broken by `achievedAt ASC`.
-        `limit` defaults to 20 and is capped at 100.
+        Sorted by `score DESC`, tie-broken by oldest `achievedAt ASC`.
+        `gameId` is mandatory; `limit` defaults to 20 and values above 100 are capped at 100.
+        Omitting `levelId` returns only game-wide entries (never mixes game and level rankings).
       operationId: getLeaderboard
       parameters:
+        - name: gameId
+          in: query
+          required: true
+          description: Mandatory game variant identifier
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: '^[a-z0-9-]+$'
+            example: hexa-sort
         - name: levelId
           in: query
           required: false
           schema:
             type: string
-            example: fit-01
+            minLength: 1
+            maxLength: 64
+            example: sort-01
         - name: limit
           in: query
           required: false
+          description: Defaults to 20; values above 100 are capped at 100.
           schema:
             type: integer
             minimum: 1
-            maximum: 100
             default: 20
       responses:
         '200':
@@ -597,8 +608,14 @@ components:
 
     SubmitScoreRequest:
       type: object
-      required: [score]
+      required: [gameId, score]
       properties:
+        gameId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[a-z0-9-]+$'
+          example: hexa-sort
         levelId:
           type: string
           minLength: 1
