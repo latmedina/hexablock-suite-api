@@ -135,4 +135,29 @@ describe('RegisterUserUseCase', () => {
     // Assert
     await expect(attempt).rejects.toBeInstanceOf(ValidationError);
   });
+
+  it('should_save_custom_username_and_fallback_to_email_prefix_when_registering', async () => {
+    // Arrange
+    const users = new InMemoryUserRepository();
+    const useCase = new RegisterUserUseCase(
+      users,
+      new StubPasswordHasher(),
+      new StubTokenService(),
+    );
+
+    // Act
+    const custom = await useCase.execute({
+      email: 'luis@example.com',
+      password: 'StrongPassword123',
+      username: '  LuisPro  ',
+    });
+    const fallback = await useCase.execute({
+      email: 'hexafan@example.com',
+      password: 'StrongPassword123',
+    });
+
+    // Assert
+    expect(custom.user.username).toBe('LuisPro');
+    expect(fallback.user.username).toBe('hexafan');
+  });
 });

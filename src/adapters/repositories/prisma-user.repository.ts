@@ -22,11 +22,13 @@ export class PrismaUserRepository implements IUserRepository {
     email: string,
     passwordHash: string,
     role: UserRole = 'player',
+    username?: string,
   ): Promise<User> {
     try {
       const record = await this.prisma.user.create({
         data: {
           email,
+          ...(username !== undefined ? { username } : {}),
           passwordHash,
           role: toPrismaUserRole(role),
         },

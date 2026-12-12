@@ -22,6 +22,7 @@ export class InMemoryUserRepository implements IUserRepository {
     email: string,
     passwordHash: string,
     role: UserRole = 'player',
+    username?: string,
   ): Promise<User> {
     if (this.byEmail.has(email)) {
       return Promise.reject(
@@ -32,6 +33,7 @@ export class InMemoryUserRepository implements IUserRepository {
     const user: User = {
       id: randomUUID(),
       email,
+      ...(username !== undefined ? { username } : {}),
       passwordHash,
       role,
       createdAt: this.clock.now(),

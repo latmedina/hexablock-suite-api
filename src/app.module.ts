@@ -263,18 +263,20 @@ type LeaderboardCache = CachingUseCaseDecorator<
       inject: [
         LEADERBOARD_REPOSITORY,
         LEADERBOARD_CACHE,
+        USER_REPOSITORY,
         LOGGER_PORT,
         CLOCK_PORT,
       ],
       useFactory: (
         leaderboard: ILeaderboardRepository,
         cache: LeaderboardCache,
+        users: IUserRepository,
         logger: ILogger,
         clock: IClock,
       ) =>
         new LoggingUseCaseDecorator(
           new CacheInvalidatingUseCaseDecorator(
-            new SubmitScoreUseCase(leaderboard, clock),
+            new SubmitScoreUseCase(leaderboard, clock, users),
             cache,
           ),
           'SubmitScoreUseCase',

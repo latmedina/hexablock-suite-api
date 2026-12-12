@@ -82,6 +82,9 @@ export class LeaderboardEntryDto {
   @ApiProperty({ format: 'uuid' })
   userId!: string;
 
+  @ApiProperty({ example: 'luis' })
+  username!: string;
+
   @ApiProperty({ example: 'hexa-sort' })
   gameId!: string;
 

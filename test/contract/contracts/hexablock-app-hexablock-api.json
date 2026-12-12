@@ -24,6 +24,7 @@
         "headers": { "content-type": "application/json" },
         "body": {
           "email": "pact-player@example.com",
+          "username": "PactPlayer",
           "password": "StrongPassword123"
         }
       },
@@ -35,6 +36,7 @@
           "user": {
             "id": "<string>",
             "email": "pact-player@example.com",
+            "username": "PactPlayer",
             "role": "player",
             "createdAt": "<string>"
           }
@@ -286,6 +288,7 @@
         "headers": { "content-type": "application/json" },
         "body": {
           "userId": "<string>",
+          "username": "<string>",
           "gameId": "hexa-sort",
           "levelId": "sort-01",
           "score": 680,
@@ -310,6 +313,7 @@
           "entries": [
             {
               "userId": "<string>",
+              "username": "<string>",
               "gameId": "hexa-sort",
               "levelId": "sort-01",
               "score": 680,

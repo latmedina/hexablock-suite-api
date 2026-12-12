@@ -1,6 +1,13 @@
-import type { LeaderboardEntry } from '../../../domain/entities';
+import {
+  defaultUsernameFromEmail,
+  type LeaderboardEntry,
+} from '../../../domain/entities';
 import { createLeaderboardEntry } from '../../../domain/leaderboard';
-import type { IClock, ILeaderboardRepository } from '../../ports';
+import type {
+  IClock,
+  ILeaderboardRepository,
+  IUserRepository,
+} from '../../ports';
 import type { IUseCase } from '../IUseCase';
 
 export interface SubmitScoreInput {
@@ -18,16 +25,27 @@ export class SubmitScoreUseCase implements IUseCase<
   constructor(
     private readonly leaderboard: ILeaderboardRepository,
     private readonly clock: IClock,
+    private readonly users?: IUserRepository,
   ) {}
 
   async execute(input: SubmitScoreInput): Promise<LeaderboardEntry> {
-    const entry = createLeaderboardEntry(
+    const base = createLeaderboardEntry(
       input.userId,
       input.gameId,
       input.levelId,
       input.score,
       this.clock.now(),
     );
+    const user = this.users
+      ? await this.users.findById(input.userId)
+      : undefined;
+    const username = user
+      ? (user.username ?? defaultUsernameFromEmail(user.email))
+      : undefined;
+    const entry: LeaderboardEntry = {
+      ...base,
+      ...(username !== undefined ? { username } : {}),
+    };
     await this.leaderboard.submit(entry);
     return entry;
   }

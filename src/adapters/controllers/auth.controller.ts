@@ -58,6 +58,7 @@ export class AuthController {
     const result = await this.registerUser.execute({
       email: body.email,
       password: body.password,
+      ...(body.username !== undefined ? { username: body.username } : {}),
     });
     return toAuthResponseDto(result);
   }

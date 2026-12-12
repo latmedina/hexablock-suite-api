@@ -15,6 +15,7 @@ enum UserRole {
 model User {
   id           String     @id @default(uuid())
   email        String     @unique
+  username     String?
   passwordHash String     @map("password_hash")
   role         UserRole   @default(PLAYER)
   createdAt    DateTime   @default(now()) @map("created_at")

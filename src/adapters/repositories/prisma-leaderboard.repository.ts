@@ -19,6 +19,7 @@ export class PrismaLeaderboardRepository implements ILeaderboardRepository {
   ): Promise<readonly LeaderboardEntry[]> {
     const records = await this.prisma.score.findMany({
       where: { gameId, levelId: levelId ?? null },
+      include: { user: { select: { username: true, email: true } } },
       orderBy: [{ score: 'desc' }, { achievedAt: 'asc' }],
       take: limit,
     });
