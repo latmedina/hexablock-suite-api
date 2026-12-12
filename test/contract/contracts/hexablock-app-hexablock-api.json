@@ -135,6 +135,390 @@
           "instance": "/auth/register"
         }
       }
+    },
+    {
+      "description": "get progress without bearer token returns RFC 7807 401",
+      "providerState": "service is running",
+      "request": {
+        "method": "GET",
+        "path": "/progress/hexa-sort"
+      },
+      "response": {
+        "status": 401,
+        "headers": { "content-type": "application/problem+json" },
+        "body": {
+          "type": "https://hexablock.dev/problems/unauthorized",
+          "title": "Unauthorized",
+          "status": 401,
+          "instance": "/progress/hexa-sort"
+        }
+      }
+    },
+    {
+      "description": "get progress for game without saved record returns RFC 7807 404",
+      "providerState": "authenticated player has no progress for hexa-sort",
+      "request": {
+        "method": "GET",
+        "path": "/progress/hexa-sort",
+        "headers": { "authorization": "Bearer <player-token>" }
+      },
+      "response": {
+        "status": 404,
+        "headers": { "content-type": "application/problem+json" },
+        "body": {
+          "type": "https://hexablock.dev/problems/not-found",
+          "title": "Not Found",
+          "status": 404,
+          "instance": "/progress/hexa-sort"
+        }
+      }
+    },
+    {
+      "description": "sync progress for hexa-sort saves and returns reconciled maximum marks",
+      "providerState": "authenticated player exists",
+      "request": {
+        "method": "PUT",
+        "path": "/progress/hexa-sort",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer <player-token>"
+        },
+        "body": {
+          "highScore": 680,
+          "levels": [
+            {
+              "levelId": "sort-01",
+              "completed": true,
+              "stars": 3,
+              "bestScore": 680
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "userId": "<string>",
+          "gameId": "hexa-sort",
+          "highScore": 680,
+          "levels": [
+            {
+              "levelId": "sort-01",
+              "completed": true,
+              "stars": 3,
+              "bestScore": 680
+            }
+          ],
+          "updatedAt": "<string>"
+        }
+      }
+    },
+    {
+      "description": "get progress returns previously synced player marks for hexa-sort",
+      "providerState": "authenticated player has synced hexa-sort progress",
+      "request": {
+        "method": "GET",
+        "path": "/progress/hexa-sort",
+        "headers": { "authorization": "Bearer <player-token>" }
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "userId": "<string>",
+          "gameId": "hexa-sort",
+          "highScore": 680,
+          "levels": [
+            {
+              "levelId": "sort-01",
+              "completed": true,
+              "stars": 3,
+              "bestScore": 680
+            }
+          ],
+          "updatedAt": "<string>"
+        }
+      }
+    },
+    {
+      "description": "submit score without bearer token returns RFC 7807 401",
+      "providerState": "service is running",
+      "request": {
+        "method": "POST",
+        "path": "/scores",
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "gameId": "hexa-sort",
+          "levelId": "sort-01",
+          "score": 680
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": { "content-type": "application/problem+json" },
+        "body": {
+          "type": "https://hexablock.dev/problems/unauthorized",
+          "title": "Unauthorized",
+          "status": 401,
+          "instance": "/scores"
+        }
+      }
+    },
+    {
+      "description": "submit score for authenticated player records leaderboard entry",
+      "providerState": "authenticated player exists",
+      "request": {
+        "method": "POST",
+        "path": "/scores",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer <player-token>"
+        },
+        "body": {
+          "gameId": "hexa-sort",
+          "levelId": "sort-01",
+          "score": 680
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "userId": "<string>",
+          "gameId": "hexa-sort",
+          "levelId": "sort-01",
+          "score": 680,
+          "achievedAt": "<string>"
+        }
+      }
+    },
+    {
+      "description": "query leaderboard filtered by gameId and levelId returns ranked entries",
+      "providerState": "score 680 exists for hexa-sort sort-01",
+      "request": {
+        "method": "GET",
+        "path": "/leaderboard?gameId=hexa-sort&levelId=sort-01&limit=10"
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "gameId": "hexa-sort",
+          "levelId": "sort-01",
+          "limit": 10,
+          "entries": [
+            {
+              "userId": "<string>",
+              "gameId": "hexa-sort",
+              "levelId": "sort-01",
+              "score": 680,
+              "achievedAt": "<string>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "query leaderboard without mandatory gameId returns RFC 7807 400",
+      "providerState": "service is running",
+      "request": {
+        "method": "GET",
+        "path": "/leaderboard"
+      },
+      "response": {
+        "status": 400,
+        "headers": { "content-type": "application/problem+json" },
+        "body": {
+          "type": "https://hexablock.dev/problems/validation-error",
+          "title": "Validation Error",
+          "status": 400,
+          "instance": "/leaderboard"
+        }
+      }
+    },
+    {
+      "description": "regular player attempting to upsert a level receives RFC 7807 403",
+      "providerState": "authenticated player exists",
+      "request": {
+        "method": "PUT",
+        "path": "/levels/hexa-sort/sort-01",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer <player-token>"
+        },
+        "body": {
+          "order": 1,
+          "version": 1,
+          "spec": {
+            "radius": 2,
+            "colors": ["red", "blue"],
+            "goals": 2,
+            "seed": 1101,
+            "blocked": [],
+            "initialStacks": [{ "at": { "q": 1, "r": 0 }, "tiles": ["red", "red", "red"] }]
+          }
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": { "content-type": "application/problem+json" },
+        "body": {
+          "type": "https://hexablock.dev/problems/forbidden",
+          "title": "Forbidden",
+          "status": 403,
+          "instance": "/levels/hexa-sort/sort-01"
+        }
+      }
+    },
+    {
+      "description": "admin upserting a valid hexa-sort level returns saved level definition",
+      "providerState": "admin credentials exist",
+      "request": {
+        "method": "PUT",
+        "path": "/levels/hexa-sort/sort-01",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer <admin-token>"
+        },
+        "body": {
+          "order": 1,
+          "version": 1,
+          "spec": {
+            "radius": 2,
+            "colors": ["red", "blue"],
+            "goals": 2,
+            "seed": 1101,
+            "blocked": [],
+            "initialStacks": [{ "at": { "q": 1, "r": 0 }, "tiles": ["red", "red", "red"] }]
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "gameId": "hexa-sort",
+          "levelId": "sort-01",
+          "order": 1,
+          "version": 1,
+          "spec": {
+            "radius": 2,
+            "colors": ["red", "blue"],
+            "goals": 2,
+            "seed": 1101,
+            "blocked": [],
+            "initialStacks": [{ "at": { "q": 1, "r": 0 }, "tiles": ["red", "red", "red"] }]
+          }
+        }
+      }
+    },
+    {
+      "description": "admin submitting a hexa-fit spec under hexa-sort receives RFC 7807 400",
+      "providerState": "admin credentials exist",
+      "request": {
+        "method": "PUT",
+        "path": "/levels/hexa-sort/sort-01",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer <admin-token>"
+        },
+        "body": {
+          "order": 1,
+          "version": 2,
+          "spec": {
+            "cells": [{ "q": 0, "r": 0 }],
+            "pieces": [{ "id": "p1", "cells": [{ "q": 0, "r": 0 }] }],
+            "solution": [{ "pieceId": "p1", "rotation": 0, "anchor": { "q": 0, "r": 0 } }],
+            "timeLimitSec": 30
+          }
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": { "content-type": "application/problem+json" },
+        "body": {
+          "type": "https://hexablock.dev/problems/validation-error",
+          "title": "Validation Error",
+          "status": 400,
+          "instance": "/levels/hexa-sort/sort-01"
+        }
+      }
+    },
+    {
+      "description": "list levels by gameId returns ordered generic level definitions",
+      "providerState": "level hexa-sort sort-01 exists",
+      "request": {
+        "method": "GET",
+        "path": "/levels?gameId=hexa-sort"
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "gameId": "hexa-sort",
+          "levels": [
+            {
+              "gameId": "hexa-sort",
+              "levelId": "sort-01",
+              "order": 1,
+              "version": 1,
+              "spec": {
+                "radius": 2,
+                "colors": ["red", "blue"],
+                "goals": 2,
+                "seed": 1101,
+                "blocked": [],
+                "initialStacks": [{ "at": { "q": 1, "r": 0 }, "tiles": ["red", "red", "red"] }]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "get single level returns matching level definition",
+      "providerState": "level hexa-sort sort-01 exists",
+      "request": {
+        "method": "GET",
+        "path": "/levels/hexa-sort/sort-01"
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json" },
+        "body": {
+          "gameId": "hexa-sort",
+          "levelId": "sort-01",
+          "order": 1,
+          "version": 1,
+          "spec": {
+            "radius": 2,
+            "colors": ["red", "blue"],
+            "goals": 2,
+            "seed": 1101,
+            "blocked": [],
+            "initialStacks": [{ "at": { "q": 1, "r": 0 }, "tiles": ["red", "red", "red"] }]
+          }
+        }
+      }
+    },
+    {
+      "description": "get missing level returns RFC 7807 404",
+      "providerState": "service is running",
+      "request": {
+        "method": "GET",
+        "path": "/levels/hexa-sort/sort-99"
+      },
+      "response": {
+        "status": 404,
+        "headers": { "content-type": "application/problem+json" },
+        "body": {
+          "type": "https://hexablock.dev/problems/not-found",
+          "title": "Not Found",
+          "status": 404,
+          "instance": "/levels/hexa-sort/sort-99"
+        }
+      }
     }
   ],
   "metadata": {
