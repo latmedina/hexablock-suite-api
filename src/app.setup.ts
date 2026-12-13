@@ -51,7 +51,7 @@ export function configureApp(app: INestApplication): void {
     .setDescription(
       'REST API for HexaBlock Suite: JWT authentication, player progress per gameId, global leaderboards, and generic level definitions.',
     )
-    .setVersion('0.1.0')
+    .setVersion('1.0.0')
     .addBearerAuth(
       { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
       'bearerAuth',
