@@ -56,6 +56,7 @@ paths:
               $ref: '#/components/schemas/RegisterRequest'
             example:
               email: player@example.com
+              username: luis
               password: StrongPassword123
       responses:
         '201':
@@ -82,6 +83,7 @@ paths:
               $ref: '#/components/schemas/LoginRequest'
             example:
               email: player@example.com
+              username: luis
               password: StrongPassword123
       responses:
         '200':
@@ -516,6 +518,12 @@ components:
           type: string
           format: email
           maxLength: 254
+        username:
+          type: string
+          minLength: 2
+          maxLength: 24
+          description: Optional display name shown in leaderboards (defaults to email prefix).
+          example: luis
         password:
           type: string
           minLength: 8
@@ -534,7 +542,7 @@ components:
 
     PublicUser:
       type: object
-      required: [id, email, role, createdAt]
+      required: [id, email, username, role, createdAt]
       properties:
         id:
           type: string
@@ -542,6 +550,9 @@ components:
         email:
           type: string
           format: email
+        username:
+          type: string
+          example: luis
         role:
           type: string
           enum: [player, admin]
@@ -626,11 +637,14 @@ components:
 
     LeaderboardEntry:
       type: object
-      required: [userId, gameId, score, achievedAt]
+      required: [userId, username, gameId, score, achievedAt]
       properties:
         userId:
           type: string
           format: uuid
+        username:
+          type: string
+          example: luis
         gameId:
           type: string
         levelId:
