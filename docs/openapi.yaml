@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: HexaBlock Suite API
-  version: 0.1.0
+  version: 1.0.0
   description: >
     REST API for HexaBlock Suite: JWT authentication, player progress per game variant (`gameId`),
     global leaderboards per `gameId` (and optional `levelId`), and generic level definitions
