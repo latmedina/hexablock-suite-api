@@ -52,7 +52,8 @@ export interface LevelDefinition<TSpec = unknown> {
 
 ## API Endpoints & Swagger
 
-Interactive Swagger UI is served at **`http://localhost:3000/docs`** (OpenAPI JSON at `/docs-json`; canonical spec in [`docs/openapi.yaml`](docs/openapi.yaml)). All errors conform to **RFC 7807** (`application/problem+json`).
+- **Live deployment (Render):** `https://hexablock-suite-api.onrender.com` ([Health](https://hexablock-suite-api.onrender.com/health) · [Swagger UI](https://hexablock-suite-api.onrender.com/docs))
+- **Local development:** `http://localhost:3000/docs` (OpenAPI JSON at `/docs-json`; canonical spec in [`docs/openapi.yaml`](docs/openapi.yaml)). All errors conform to **RFC 7807** (`application/problem+json`).
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
