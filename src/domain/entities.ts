@@ -11,6 +11,7 @@ export type UserRole = 'player' | 'admin';
 export interface User {
   readonly id: string;
   readonly email: string;
+  readonly username?: string;
   readonly passwordHash: string;
   readonly role: UserRole;
   readonly createdAt: Date;
@@ -36,6 +37,7 @@ export interface LevelProgress {
 
 export interface LeaderboardEntry {
   readonly userId: string;
+  readonly username?: string;
   readonly gameId: GameId;
   readonly levelId?: string;
   readonly score: number;
@@ -55,6 +57,36 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
 const MAX_EMAIL_LENGTH = 254;
+const MIN_USERNAME_LENGTH = 2;
+const MAX_USERNAME_LENGTH = 24;
+
+export function defaultUsernameFromEmail(email: string): string {
+  const local = email.split('@')[0]?.trim() ?? '';
+  const cleaned = local.slice(0, MAX_USERNAME_LENGTH);
+  return cleaned.length >= MIN_USERNAME_LENGTH ? cleaned : 'player';
+}
+
+export function normalizeUsername(
+  raw: string | undefined,
+  email: string,
+): string {
+  if (raw === undefined || raw.trim().length === 0) {
+    return defaultUsernameFromEmail(email);
+  }
+  const normalized = raw.trim();
+  if (
+    normalized.length < MIN_USERNAME_LENGTH ||
+    normalized.length > MAX_USERNAME_LENGTH
+  ) {
+    throw new ValidationError('Invalid username', [
+      {
+        field: 'username',
+        message: `username must be between ${MIN_USERNAME_LENGTH} and ${MAX_USERNAME_LENGTH} characters`,
+      },
+    ]);
+  }
+  return normalized;
+}
 
 export function normalizeEmail(raw: string): string {
   const normalized = raw.trim().toLowerCase();
@@ -93,6 +125,7 @@ export function toPublicUser(user: User): PublicUser {
   return {
     id: user.id,
     email: user.email,
+    username: user.username ?? defaultUsernameFromEmail(user.email),
     role: user.role,
     createdAt: user.createdAt,
   };

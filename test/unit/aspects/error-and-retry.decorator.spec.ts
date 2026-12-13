@@ -1,78 +1,80 @@
-import { ErrorHandlingUseCaseDecorator } from '../../../src/application/aspects/ErrorHandlingUseCaseDecorator';
-import { RetryUseCaseDecorator } from '../../../src/application/aspects/RetryUseCaseDecorator';
-import type { ILogger } from '../../../src/application/ports';
 import { ConflictError, ValidationError } from '../../../src/domain/errors';
+import { AspectsTestAPI } from '../../support/builders/AspectsTestAPI';
 
-describe('ErrorHandlingUseCaseDecorator and RetryUseCaseDecorator AOP aspects', () => {
-  it('should_rethrow_domain_errors_untouched_and_log_translated_or_unhandled_errors_when_wrapping_use_case', async () => {
+describe('ErrorHandlingUseCaseDecorator AOP aspect', () => {
+  it('should_rethrow_domain_errors_untouched_without_logging_when_wrapping_use_case', async () => {
     // Arrange
-    const errorLog = jest.fn();
-    const logger: ILogger = { info: jest.fn(), error: errorLog };
-    const domainWrapped = new ErrorHandlingUseCaseDecorator(
-      {
-        execute: jest.fn().mockRejectedValue(new ValidationError('bad input')),
-      },
-      'TestUseCase',
-      logger,
-    );
-    const translatedWrapped = new ErrorHandlingUseCaseDecorator(
-      { execute: jest.fn().mockRejectedValue(new Error('P2002')) },
-      'TestUseCase',
-      logger,
-      () => new ConflictError('Already exists'),
-    );
-    const unhandledWrapped = new ErrorHandlingUseCaseDecorator(
-      { execute: jest.fn().mockRejectedValue(new Error('db down')) },
-      'TestUseCase',
-      logger,
-    );
-
-    // Act & Assert
-    await expect(domainWrapped.execute({})).rejects.toBeInstanceOf(
-      ValidationError,
-    );
-    await expect(translatedWrapped.execute({})).rejects.toBeInstanceOf(
-      ConflictError,
-    );
-    await expect(unhandledWrapped.execute({})).rejects.toThrow('db down');
-    expect(errorLog).toHaveBeenCalledTimes(2);
-  });
-
-  it('should_retry_transient_failures_and_never_retry_domain_errors_when_using_retry_decorator', async () => {
-    // Arrange
-    const delays: number[] = [];
-    const transient = jest
-      .fn<Promise<string>, [string]>()
-      .mockRejectedValueOnce(new Error('timeout'))
-      .mockResolvedValueOnce('recovered');
-    const retryable = new RetryUseCaseDecorator(
-      { execute: transient },
-      3,
-      25,
-      (ms) => {
-        delays.push(ms);
-        return Promise.resolve();
-      },
-    );
-
-    const validationFail = jest
-      .fn<Promise<string>, [string]>()
-      .mockRejectedValue(new ValidationError('invalid'));
-    const noRetryDomain = new RetryUseCaseDecorator(
-      { execute: validationFail },
-      3,
-    );
+    const api = new AspectsTestAPI<Record<string, never>, void>()
+      .givenInnerFailsWith(new ValidationError('bad input'))
+      .givenErrorHandledUseCase('TestUseCase');
 
     // Act
-    const result = await retryable.execute('req');
+    await api.whenExecutedWith({});
 
     // Assert
-    expect(result).toBe('recovered');
-    expect(transient).toHaveBeenCalledTimes(2);
-    expect(delays).toEqual([25]);
-    await expect(noRetryDomain.execute('req')).rejects.toBeInstanceOf(
-      ValidationError,
-    );
-    expect(validationFail).toHaveBeenCalledTimes(1);
+    api.thenItShouldFailWith(ValidationError).thenErrorLogCountShouldBe(0);
+  });
+
+  it('should_translate_and_log_infrastructure_errors_when_translator_matches', async () => {
+    // Arrange
+    const api = new AspectsTestAPI<Record<string, never>, void>()
+      .givenInnerFailsWith(new Error('P2002'))
+      .givenErrorHandledUseCase(
+        'TestUseCase',
+        () => new ConflictError('Already exists'),
+      );
+
+    // Act
+    await api.whenExecutedWith({});
+
+    // Assert
+    api.thenItShouldFailWith(ConflictError).thenErrorLogCountShouldBe(1);
+  });
+
+  it('should_log_and_rethrow_unhandled_errors_when_no_translator_matches', async () => {
+    // Arrange
+    const api = new AspectsTestAPI<Record<string, never>, void>()
+      .givenInnerFailsWith(new Error('db down'))
+      .givenErrorHandledUseCase('TestUseCase');
+
+    // Act
+    await api.whenExecutedWith({});
+
+    // Assert
+    api.thenItShouldFailWithMessage('db down').thenErrorLogCountShouldBe(1);
+  });
+});
+
+describe('RetryUseCaseDecorator AOP aspect', () => {
+  it('should_retry_transient_failures_with_backoff_when_using_retry_decorator', async () => {
+    // Arrange
+    const api = new AspectsTestAPI<string, string>()
+      .givenInnerFailsOnceThenSucceedsWith(new Error('timeout'), 'recovered')
+      .givenRetriedUseCase(3, 25);
+
+    // Act
+    await api.whenExecutedWith('req');
+
+    // Assert
+    api
+      .thenOutputShouldBe('recovered')
+      .thenInnerShouldHaveBeenCalledTimes(2)
+      .thenRetryDelaysShouldBe([25]);
+  });
+
+  it('should_never_retry_domain_errors_when_using_retry_decorator', async () => {
+    // Arrange
+    const api = new AspectsTestAPI<string, string>()
+      .givenInnerFailsWith(new ValidationError('invalid'))
+      .givenRetriedUseCase(3, 25);
+
+    // Act
+    await api.whenExecutedWith('req');
+
+    // Assert
+    api
+      .thenItShouldFailWith(ValidationError)
+      .thenInnerShouldHaveBeenCalledTimes(1)
+      .thenRetryDelaysShouldBe([]);
   });
 });

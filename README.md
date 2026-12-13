@@ -52,7 +52,8 @@ export interface LevelDefinition<TSpec = unknown> {
 
 ## API Endpoints & Swagger
 
-Interactive Swagger UI is served at **`http://localhost:3000/docs`** (OpenAPI JSON at `/docs-json`; canonical spec in [`docs/openapi.yaml`](docs/openapi.yaml)). All errors conform to **RFC 7807** (`application/problem+json`).
+- **Live deployment (Render):** `https://hexablock-suite-api.onrender.com` ([Health](https://hexablock-suite-api.onrender.com/health) · [Swagger UI](https://hexablock-suite-api.onrender.com/docs))
+- **Local development:** `http://localhost:3000/docs` (OpenAPI JSON at `/docs-json`; canonical spec in [`docs/openapi.yaml`](docs/openapi.yaml)). All errors conform to **RFC 7807** (`application/problem+json`).
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
@@ -105,10 +106,13 @@ Cross-cutting concerns are implemented using the **SOLID Decorator strategy** ov
 
 | Aspect | Class | Concern |
 | --- | --- | --- |
+| Role authorization (bounded generics) | [`RoleAuthorizationUseCaseDecorator`](src/application/aspects/RoleAuthorizationUseCaseDecorator.ts) | Enforces `RolePolicy` on `IAuthorizedCommand` inputs outermost in the Composition Root (S-T-A-S), fail-safe when empty. |
 | Structured logging & timing | [`LoggingUseCaseDecorator`](src/application/aspects/LoggingUseCaseDecorator.ts) | Logs start, completion duration, and error code per use case without logging passwords, tokens, or raw PII. |
-| Caching & invalidation | `CachingUseCaseDecorator` + `CacheInvalidatingUseCaseDecorator` | Caches `GetLeaderboardUseCase` results per `(gameId, levelId, limit)` with TTL and drops cache on `SubmitScoreUseCase`. |
-| Centralized error handling | `ErrorHandlingUseCaseDecorator` | Preserves `DomainError` instances for RFC 7807 mapping, supports error translation hooks, and records unhandled error diagnostics. |
-| Transient retry | `RetryUseCaseDecorator` | Retries transient non-domain failures with backoff while failing fast on `DomainError`. |
+| Transient retry | [`RetryUseCaseDecorator`](src/application/aspects/RetryUseCaseDecorator.ts) | Retries transient non-domain failures with backoff while failing fast on `DomainError`. |
+| Centralized error handling | [`ErrorHandlingUseCaseDecorator`](src/application/aspects/ErrorHandlingUseCaseDecorator.ts) | Preserves `DomainError` instances for RFC 7807 mapping, supports error translation hooks, and records unhandled error diagnostics. |
+| Caching & invalidation | [`CachingUseCaseDecorator`](src/application/aspects/CachingUseCaseDecorator.ts) + `CacheInvalidatingUseCaseDecorator` | Caches `GetLeaderboardUseCase` results per `(gameId, levelId, limit)` with TTL and drops cache on `SubmitScoreUseCase`. |
+
+All 9 use cases are wrapped through the DRY generic Composition Root helpers `decorateUseCase<TIn, TOut>` and `decorateAuthorizedUseCase<TIn extends IAuthorizedCommand, TOut>` in [`src/app.module.ts`](src/app.module.ts).
 
 ## Getting Started
 
@@ -164,6 +168,8 @@ docker run --rm -p 3000:3000 \
 ```
 
 ## Running Tests
+
+Unit suites for use cases and AOP decorators follow the **3-layer test architecture** (*Clean Test* `it` -> *Testing API* fluent Builder in `test/support/builders/` -> *Object Mother* static factories in `test/support/mothers/`) under the Classical School (real domain logic + in-memory repositories).
 
 ```bash
 npm test                 # unit + integration (+ contract when enabled)

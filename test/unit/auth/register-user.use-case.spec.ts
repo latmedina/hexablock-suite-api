@@ -1,138 +1,108 @@
-import { InMemoryUserRepository } from '../../../src/adapters/repositories/in-memory-user.repository';
-import type {
-  IPasswordHasher,
-  ITokenService,
-  TokenPayload,
-} from '../../../src/application/ports';
-import { RegisterUserUseCase } from '../../../src/application/use-cases/auth/RegisterUserUseCase';
 import { ConflictError, ValidationError } from '../../../src/domain/errors';
-
-class StubPasswordHasher implements IPasswordHasher {
-  hash(plain: string): Promise<string> {
-    return Promise.resolve(`hashed:${plain}`);
-  }
-  verify(plain: string, hash: string): Promise<boolean> {
-    return Promise.resolve(hash === `hashed:${plain}`);
-  }
-}
-
-class StubTokenService implements ITokenService {
-  sign(payload: TokenPayload): Promise<string> {
-    return Promise.resolve(`token:${payload.userId}:${payload.role}`);
-  }
-  verify(token: string): Promise<TokenPayload | undefined> {
-    const [, userId, role] = token.split(':');
-    if (!userId || (role !== 'player' && role !== 'admin')) {
-      return Promise.resolve(undefined);
-    }
-    return Promise.resolve({ userId, role });
-  }
-}
+import { AuthTestAPI } from '../../support/builders/AuthTestAPI';
+import { AuthMother } from '../../support/mothers/AuthMother';
 
 describe('RegisterUserUseCase', () => {
   it('should_create_user_and_return_token_when_registration_is_valid', async () => {
     // Arrange
-    const fixedDate = new Date('2026-11-28T12:00:00.000Z');
-    const users = new InMemoryUserRepository({ now: () => fixedDate });
-    const useCase = new RegisterUserUseCase(
-      users,
-      new StubPasswordHasher(),
-      new StubTokenService(),
-    );
+    const api = new AuthTestAPI().givenFixedClock('2026-11-28T12:00:00.000Z');
 
     // Act
-    const result = await useCase.execute({
-      email: 'player@example.com',
-      password: 'StrongPassword123',
-    });
+    await api.whenRegistering(AuthMother.validRegistration());
 
     // Assert
-    expect(result.user.email).toBe('player@example.com');
-    expect(result.user.role).toBe('player');
-    expect(result.user.createdAt).toEqual(fixedDate);
-    expect('passwordHash' in result.user).toBe(false);
-    expect(result.accessToken).toBe(`token:${result.user.id}:player`);
+    api.thenUserShouldBeRegistered({
+      email: 'player@example.com',
+      role: 'player',
+      createdAt: '2026-11-28T12:00:00.000Z',
+    });
   });
 
   it('should_normalize_email_to_lowercase_when_registering_user', async () => {
     // Arrange
-    const users = new InMemoryUserRepository();
-    const useCase = new RegisterUserUseCase(
-      users,
-      new StubPasswordHasher(),
-      new StubTokenService(),
-    );
+    const api = new AuthTestAPI();
 
     // Act
-    const result = await useCase.execute({
-      email: '  Player@Example.COM ',
-      password: 'StrongPassword123',
-    });
+    await api.whenRegistering(AuthMother.registrationWithUnnormalizedEmail());
 
     // Assert
-    expect(result.user.email).toBe('player@example.com');
-    const stored = await users.findByEmail('player@example.com');
-    expect(stored?.id).toBe(result.user.id);
+    api.thenUserShouldBeRegistered({
+      email: 'player@example.com',
+      role: 'player',
+    });
+    await api.thenEmailShouldBePersistedNormalized('player@example.com');
   });
 
   it('should_throw_conflict_error_when_email_is_already_registered', async () => {
     // Arrange
-    const users = new InMemoryUserRepository();
-    const useCase = new RegisterUserUseCase(
-      users,
-      new StubPasswordHasher(),
-      new StubTokenService(),
+    const api = await new AuthTestAPI().givenRegisteredUser(
+      'player@example.com',
+      'StrongPassword123',
     );
-    await useCase.execute({
-      email: 'player@example.com',
-      password: 'StrongPassword123',
-    });
 
     // Act
-    const attempt = useCase.execute({
-      email: 'PLAYER@example.com',
-      password: 'AnotherPassword123',
-    });
+    await api.whenRegistering(
+      AuthMother.validRegistration({
+        email: 'PLAYER@example.com',
+        password: 'AnotherPassword123',
+      }),
+    );
 
     // Assert
-    await expect(attempt).rejects.toBeInstanceOf(ConflictError);
+    api.thenItShouldFailWith(ConflictError);
   });
 
   it('should_throw_validation_error_when_password_is_too_short', async () => {
     // Arrange
-    const users = new InMemoryUserRepository();
-    const useCase = new RegisterUserUseCase(
-      users,
-      new StubPasswordHasher(),
-      new StubTokenService(),
-    );
+    const api = new AuthTestAPI();
 
     // Act
-    const attempt = useCase.execute({
-      email: 'player@example.com',
-      password: 'short',
-    });
+    await api.whenRegistering(AuthMother.shortPasswordRegistration());
 
     // Assert
-    await expect(attempt).rejects.toBeInstanceOf(ValidationError);
+    api.thenItShouldFailWith(ValidationError);
   });
 
   it('should_throw_validation_error_when_email_is_invalid', async () => {
     // Arrange
-    const users = new InMemoryUserRepository();
-    const useCase = new RegisterUserUseCase(
-      users,
-      new StubPasswordHasher(),
-      new StubTokenService(),
-    );
+    const api = new AuthTestAPI();
 
     // Act
-    const attempt = useCase.execute({
-      email: 'not-an-email',
-      password: 'StrongPassword123',
-    });
+    await api.whenRegistering(AuthMother.invalidEmailRegistration());
 
     // Assert
-    await expect(attempt).rejects.toBeInstanceOf(ValidationError);
+    api.thenItShouldFailWith(ValidationError);
+  });
+
+  it('should_save_custom_username_when_username_is_provided', async () => {
+    // Arrange
+    const api = new AuthTestAPI();
+
+    // Act
+    await api.whenRegistering(AuthMother.registrationWithCustomUsername());
+
+    // Assert
+    api.thenUserShouldBeRegistered({
+      email: 'player@example.com',
+      role: 'player',
+      username: 'LuisPro',
+    });
+  });
+
+  it('should_fallback_to_email_prefix_when_username_is_omitted', async () => {
+    // Arrange
+    const api = new AuthTestAPI();
+
+    // Act
+    await api.whenRegistering(
+      AuthMother.validRegistration({ email: 'hexafan@example.com' }),
+    );
+
+    // Assert
+    api.thenUserShouldBeRegistered({
+      email: 'hexafan@example.com',
+      role: 'player',
+      username: 'hexafan',
+    });
   });
 });

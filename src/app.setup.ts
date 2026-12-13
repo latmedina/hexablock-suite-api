@@ -30,6 +30,7 @@ function flattenValidationErrors(
 
 /** Shared NestJS HTTP pipeline configuration used by both main.ts and Supertest integration suites. */
 export function configureApp(app: INestApplication): void {
+  app.enableCors();
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

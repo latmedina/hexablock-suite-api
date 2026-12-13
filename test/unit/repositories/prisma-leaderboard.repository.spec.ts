@@ -13,6 +13,7 @@ describe('PrismaLeaderboardRepository adapter', () => {
         levelId: null,
         score: 3400,
         achievedAt,
+        user: { username: 'luis', email: 'luis@example.com' },
       },
     ]);
     const prismaStub = { score: { findMany } } as unknown as PrismaClient;
@@ -24,12 +25,14 @@ describe('PrismaLeaderboardRepository adapter', () => {
     // Assert
     expect(findMany).toHaveBeenCalledWith({
       where: { gameId: 'hexa-lines', levelId: null },
+      include: { user: { select: { username: true, email: true } } },
       orderBy: [{ score: 'desc' }, { achievedAt: 'asc' }],
       take: 20,
     });
     expect(entries).toEqual([
       {
         userId: 'u-1',
+        username: 'luis',
         gameId: 'hexa-lines',
         score: 3400,
         achievedAt,

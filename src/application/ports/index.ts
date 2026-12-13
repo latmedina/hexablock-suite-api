@@ -12,7 +12,12 @@ import type {
 export interface IUserRepository {
   findById(id: string): Promise<User | undefined>;
   findByEmail(email: string): Promise<User | undefined>;
-  create(email: string, passwordHash: string, role?: UserRole): Promise<User>;
+  create(
+    email: string,
+    passwordHash: string,
+    role?: UserRole,
+    username?: string,
+  ): Promise<User>;
 }
 
 export interface IProgressRepository {

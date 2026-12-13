@@ -1,5 +1,6 @@
 import {
   normalizeEmail,
+  normalizeUsername,
   toPublicUser,
   validatePassword,
   type PublicUser,
@@ -15,6 +16,7 @@ import type { IUseCase } from '../IUseCase';
 export interface RegisterUserInput {
   readonly email: string;
   readonly password: string;
+  readonly username?: string;
 }
 
 export interface AuthOutput {
@@ -35,6 +37,7 @@ export class RegisterUserUseCase implements IUseCase<
 
   async execute(input: RegisterUserInput): Promise<AuthOutput> {
     const email = normalizeEmail(input.email);
+    const username = normalizeUsername(input.username, email);
     validatePassword(input.password);
 
     const existing = await this.users.findByEmail(email);
@@ -43,7 +46,12 @@ export class RegisterUserUseCase implements IUseCase<
     }
 
     const passwordHash = await this.hasher.hash(input.password);
-    const user = await this.users.create(email, passwordHash, 'player');
+    const user = await this.users.create(
+      email,
+      passwordHash,
+      'player',
+      username,
+    );
     const accessToken = await this.tokens.sign({
       userId: user.id,
       role: user.role,

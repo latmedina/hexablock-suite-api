@@ -1,13 +1,13 @@
 import type { LevelDefinition, UserRole } from '../../../domain/entities';
-import { ForbiddenError } from '../../../domain/errors';
 import {
   type LevelSpecValidatorRegistry,
   validateLevelDefinition,
 } from '../../../domain/levels';
+import type { IAuthorizedCommand } from '../../aspects/RoleAuthorizationUseCaseDecorator';
 import type { ILevelRepository } from '../../ports';
 import type { IUseCase } from '../IUseCase';
 
-export interface UpsertLevelInput {
+export interface UpsertLevelInput extends IAuthorizedCommand {
   readonly actorRole: UserRole;
   readonly gameId: string;
   readonly levelId: string;
@@ -16,7 +16,10 @@ export interface UpsertLevelInput {
   readonly spec: unknown;
 }
 
-/** Creates or updates a level definition after verifying admin role and game-specific spec schema. */
+/**
+ * Creates or updates a level definition after validating the game-specific spec schema.
+ * Role authorization is enforced externally by RoleAuthorizationUseCaseDecorator (AOP by design).
+ */
 export class UpsertLevelUseCase implements IUseCase<
   UpsertLevelInput,
   LevelDefinition
@@ -27,12 +30,6 @@ export class UpsertLevelUseCase implements IUseCase<
   ) {}
 
   async execute(input: UpsertLevelInput): Promise<LevelDefinition> {
-    if (input.actorRole !== 'admin') {
-      throw new ForbiddenError(
-        'Admin privileges are required to modify levels',
-      );
-    }
-
     const validated = validateLevelDefinition(
       {
         gameId: input.gameId,
