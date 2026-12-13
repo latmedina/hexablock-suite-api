@@ -8,6 +8,6 @@ async function bootstrap() {
   const config = loadAppConfig();
   const app = await NestFactory.create(AppModule);
   configureApp(app);
-  await app.listen(config.port);
+  await app.listen(config.port, '0.0.0.0');
 }
 void bootstrap();
