@@ -1,95 +1,73 @@
-import { InMemoryLevelRepository } from '../../../src/adapters/repositories/in-memory-level.repository';
-import { GetLevelUseCase } from '../../../src/application/use-cases/levels/GetLevelUseCase';
-import { ListLevelsUseCase } from '../../../src/application/use-cases/levels/ListLevelsUseCase';
-import { UpsertLevelUseCase } from '../../../src/application/use-cases/levels/UpsertLevelUseCase';
 import {
   ForbiddenError,
   NotFoundError,
   ValidationError,
 } from '../../../src/domain/errors';
-import { createDefaultLevelSpecRegistry } from '../../../src/domain/levels';
-
-const SORT_SPEC = {
-  radius: 2,
-  colors: ['red', 'blue'],
-  goals: 2,
-  seed: 1101,
-  blocked: [],
-  initialStacks: [{ at: { q: 1, r: 0 }, tiles: ['red', 'red'] }],
-};
+import { LevelsTestAPI } from '../../support/builders/LevelsTestAPI';
+import { LevelMother } from '../../support/mothers/LevelMother';
 
 describe('Levels use cases', () => {
-  it('should_throw_forbidden_error_when_player_calls_upsert_level_use_case', async () => {
+  it('should_throw_forbidden_error_when_player_calls_protected_upsert_level_use_case', async () => {
     // Arrange
-    const repo = new InMemoryLevelRepository();
-    const upsert = new UpsertLevelUseCase(
-      repo,
-      createDefaultLevelSpecRegistry(),
-    );
+    const api = new LevelsTestAPI().givenAdminRoleProtection();
 
     // Act
-    const attempt = upsert.execute({
-      actorRole: 'player',
-      gameId: 'hexa-sort',
-      levelId: 'sort-01',
-      order: 1,
-      version: 1,
-      spec: SORT_SPEC,
-    });
+    await api.whenUpsertingLevel(LevelMother.upsertByRole('player'));
 
     // Assert
-    await expect(attempt).rejects.toBeInstanceOf(ForbiddenError);
+    api.thenItShouldFailWith(ForbiddenError);
   });
 
-  it('should_save_list_in_order_and_fetch_level_when_admin_upserts_valid_levels', async () => {
+  it('should_list_levels_in_ascending_order_when_admin_upserts_valid_levels', async () => {
     // Arrange
-    const repo = new InMemoryLevelRepository();
-    const upsert = new UpsertLevelUseCase(
-      repo,
-      createDefaultLevelSpecRegistry(),
-    );
-    const list = new ListLevelsUseCase(repo);
-    const get = new GetLevelUseCase(repo);
+    const api = await new LevelsTestAPI()
+      .givenAdminRoleProtection()
+      .givenUpsertedLevels([
+        LevelMother.upsertSortLevel({ levelId: 'sort-02', order: 2 }),
+        LevelMother.upsertSortLevel({ levelId: 'sort-01', order: 1 }),
+      ]);
 
     // Act
-    await upsert.execute({
-      actorRole: 'admin',
-      gameId: 'hexa-sort',
-      levelId: 'sort-02',
-      order: 2,
-      version: 1,
-      spec: SORT_SPEC,
-    });
-    await upsert.execute({
-      actorRole: 'admin',
-      gameId: 'hexa-sort',
-      levelId: 'sort-01',
-      order: 1,
-      version: 1,
-      spec: SORT_SPEC,
-    });
-
-    const listed = await list.execute({ gameId: 'hexa-sort' });
-    const fetched = await get.execute({
-      gameId: 'hexa-sort',
-      levelId: 'sort-01',
-    });
+    await api.whenListingLevels('hexa-sort');
 
     // Assert
-    expect(listed.levels.map((l) => l.levelId)).toEqual(['sort-01', 'sort-02']);
-    expect(fetched.order).toBe(1);
-    await expect(
-      get.execute({ gameId: 'hexa-sort', levelId: 'sort-99' }),
-    ).rejects.toBeInstanceOf(NotFoundError);
-    await expect(
-      upsert.execute({
-        actorRole: 'admin',
-        gameId: 'hexa-sort',
-        levelId: 'sort-bad',
-        order: 3,
-        version: 1,
-        spec: { cells: [], pieces: [], solution: [], timeLimitSec: 30 },
-      }),
-    ).rejects.toBeInstanceOf(ValidationError);
+    api.thenListedLevelsShouldBeOrdered(['sort-01', 'sort-02']);
+  });
+
+  it('should_fetch_level_by_id_when_level_exists', async () => {
+    // Arrange
+    const api = await new LevelsTestAPI()
+      .givenAdminRoleProtection()
+      .givenUpsertedLevels([
+        LevelMother.upsertSortLevel({ levelId: 'sort-01', order: 1 }),
+      ]);
+
+    // Act
+    await api.whenFetchingLevel('hexa-sort', 'sort-01');
+
+    // Assert
+    api.thenFetchedLevelShouldHaveOrder(1);
+  });
+
+  it('should_throw_not_found_error_when_requested_level_does_not_exist', async () => {
+    // Arrange
+    const api = new LevelsTestAPI();
+
+    // Act
+    await api.whenFetchingLevel('hexa-sort', 'sort-99');
+
+    // Assert
+    api.thenItShouldFailWith(NotFoundError);
+  });
+
+  it('should_throw_validation_error_when_level_spec_does_not_match_game_schema', async () => {
+    // Arrange
+    const api = new LevelsTestAPI().givenAdminRoleProtection();
+
+    // Act
+    await api.whenUpsertingLevel(LevelMother.invalidSpecUpsert());
+
+    // Assert
+    api.thenItShouldFailWith(ValidationError);
   });
 });

@@ -29,12 +29,18 @@ import {
   UPSERT_LEVEL_USE_CASE,
   USER_REPOSITORY,
 } from './adapters/tokens';
-import { ErrorHandlingUseCaseDecorator } from './application/aspects/ErrorHandlingUseCaseDecorator';
 import {
   CacheInvalidatingUseCaseDecorator,
   CachingUseCaseDecorator,
 } from './application/aspects/CachingUseCaseDecorator';
+import { ErrorHandlingUseCaseDecorator } from './application/aspects/ErrorHandlingUseCaseDecorator';
 import { LoggingUseCaseDecorator } from './application/aspects/LoggingUseCaseDecorator';
+import {
+  RoleAuthorizationUseCaseDecorator,
+  type IAuthorizedCommand,
+  type RolePolicy,
+} from './application/aspects/RoleAuthorizationUseCaseDecorator';
+import { RetryUseCaseDecorator } from './application/aspects/RetryUseCaseDecorator';
 import type {
   IClock,
   ILeaderboardRepository,
@@ -45,6 +51,7 @@ import type {
   ITokenService,
   IUserRepository,
 } from './application/ports';
+import type { IUseCase } from './application/use-cases/IUseCase';
 import { LoginUserUseCase } from './application/use-cases/auth/LoginUserUseCase';
 import { RegisterUserUseCase } from './application/use-cases/auth/RegisterUserUseCase';
 import {
@@ -77,6 +84,66 @@ type LeaderboardCache = CachingUseCaseDecorator<
   GetLeaderboardInput,
   LeaderboardResult
 >;
+
+interface DecorateOptions<TInput, TOutput> {
+  readonly name: string;
+  readonly logger: ILogger;
+  readonly clock: IClock;
+  readonly retryAttempts?: number;
+  readonly summarizeInput?: (input: TInput) => Record<string, unknown>;
+  readonly summarizeOutput?: (output: TOutput) => Record<string, unknown>;
+}
+
+const realDelay = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/**
+ * DRY generic Composition Root helper (Seemann Cap. 10 — "Russian dolls" order):
+ *   Logging -> Retry (optional, transient infra errors only) -> ErrorHandling -> UseCase
+ */
+function decorateUseCase<TInput, TOutput>(
+  useCase: IUseCase<TInput, TOutput>,
+  options: DecorateOptions<TInput, TOutput>,
+): IUseCase<TInput, TOutput> {
+  let decorated: IUseCase<TInput, TOutput> = new ErrorHandlingUseCaseDecorator(
+    useCase,
+    options.name,
+    options.logger,
+  );
+  if ((options.retryAttempts ?? 1) > 1) {
+    decorated = new RetryUseCaseDecorator(
+      decorated,
+      options.retryAttempts!,
+      25,
+      process.env.NODE_ENV === 'test' ? undefined : realDelay,
+    );
+  }
+  return new LoggingUseCaseDecorator(
+    decorated,
+    options.name,
+    options.logger,
+    options.clock,
+    options.summarizeInput,
+    options.summarizeOutput,
+  );
+}
+
+/**
+ * S-T-A-S Composition Root helper for role-protected commands:
+ *   RoleAuthorization (outermost) -> Logging -> Retry -> ErrorHandling -> UseCase
+ */
+function decorateAuthorizedUseCase<TInput extends IAuthorizedCommand, TOutput>(
+  useCase: IUseCase<TInput, TOutput>,
+  policy: RolePolicy,
+  options: DecorateOptions<TInput, TOutput>,
+): IUseCase<TInput, TOutput> {
+  return new RoleAuthorizationUseCaseDecorator(
+    decorateUseCase(useCase, options),
+    policy,
+  );
+}
 
 /** Composition root: wires application ports to adapters and wraps use cases with AOP aspects. */
 @Module({
@@ -139,18 +206,15 @@ type LeaderboardCache = CachingUseCaseDecorator<
         logger: ILogger,
         clock: IClock,
       ) =>
-        new LoggingUseCaseDecorator(
-          new ErrorHandlingUseCaseDecorator(
-            new RegisterUserUseCase(users, hasher, tokens),
-            'RegisterUserUseCase',
-            logger,
-          ),
-          'RegisterUserUseCase',
+        decorateUseCase(new RegisterUserUseCase(users, hasher, tokens), {
+          name: 'RegisterUserUseCase',
           logger,
           clock,
-          undefined,
-          (output) => ({ userId: output.user.id, role: output.user.role }),
-        ),
+          summarizeOutput: (output) => ({
+            userId: output.user.id,
+            role: output.user.role,
+          }),
+        }),
     },
     {
       provide: LOGIN_USER_USE_CASE,
@@ -168,18 +232,15 @@ type LeaderboardCache = CachingUseCaseDecorator<
         logger: ILogger,
         clock: IClock,
       ) =>
-        new LoggingUseCaseDecorator(
-          new ErrorHandlingUseCaseDecorator(
-            new LoginUserUseCase(users, hasher, tokens),
-            'LoginUserUseCase',
-            logger,
-          ),
-          'LoginUserUseCase',
+        decorateUseCase(new LoginUserUseCase(users, hasher, tokens), {
+          name: 'LoginUserUseCase',
           logger,
           clock,
-          undefined,
-          (output) => ({ userId: output.user.id, role: output.user.role }),
-        ),
+          summarizeOutput: (output) => ({
+            userId: output.user.id,
+            role: output.user.role,
+          }),
+        }),
     },
     {
       provide: GET_PROGRESS_USE_CASE,
@@ -189,17 +250,17 @@ type LeaderboardCache = CachingUseCaseDecorator<
         logger: ILogger,
         clock: IClock,
       ) =>
-        new LoggingUseCaseDecorator(
-          new GetProgressUseCase(progresses),
-          'GetProgressUseCase',
+        decorateUseCase(new GetProgressUseCase(progresses), {
+          name: 'GetProgressUseCase',
           logger,
           clock,
-          (input) => ({ gameId: input.gameId }),
-          (output) => ({
+          retryAttempts: 2,
+          summarizeInput: (input) => ({ gameId: input.gameId }),
+          summarizeOutput: (output) => ({
             gameId: output.gameId,
             levelCount: output.levels.length,
           }),
-        ),
+        }),
     },
     {
       provide: SYNC_PROGRESS_USE_CASE,
@@ -209,20 +270,20 @@ type LeaderboardCache = CachingUseCaseDecorator<
         logger: ILogger,
         clock: IClock,
       ) =>
-        new LoggingUseCaseDecorator(
-          new SyncProgressUseCase(progresses, clock),
-          'SyncProgressUseCase',
+        decorateUseCase(new SyncProgressUseCase(progresses, clock), {
+          name: 'SyncProgressUseCase',
           logger,
           clock,
-          (input) => ({
+          retryAttempts: 2,
+          summarizeInput: (input) => ({
             gameId: input.gameId,
             levelCount: input.levels.length,
           }),
-          (output) => ({
+          summarizeOutput: (output) => ({
             gameId: output.gameId,
             levelCount: output.levels.length,
           }),
-        ),
+        }),
     },
     {
       provide: LEADERBOARD_REPOSITORY,
@@ -249,14 +310,17 @@ type LeaderboardCache = CachingUseCaseDecorator<
       provide: GET_LEADERBOARD_USE_CASE,
       inject: [LEADERBOARD_CACHE, LOGGER_PORT, CLOCK_PORT],
       useFactory: (cache: LeaderboardCache, logger: ILogger, clock: IClock) =>
-        new LoggingUseCaseDecorator(
-          cache,
-          'GetLeaderboardUseCase',
+        decorateUseCase(cache, {
+          name: 'GetLeaderboardUseCase',
           logger,
           clock,
-          (input) => ({ gameId: input.gameId, levelId: input.levelId }),
-          (output) => ({ entries: output.entries.length }),
-        ),
+          retryAttempts: 2,
+          summarizeInput: (input) => ({
+            gameId: input.gameId,
+            levelId: input.levelId,
+          }),
+          summarizeOutput: (output) => ({ entries: output.entries.length }),
+        }),
     },
     {
       provide: SUBMIT_SCORE_USE_CASE,
@@ -274,16 +338,24 @@ type LeaderboardCache = CachingUseCaseDecorator<
         logger: ILogger,
         clock: IClock,
       ) =>
-        new LoggingUseCaseDecorator(
+        decorateUseCase(
           new CacheInvalidatingUseCaseDecorator(
             new SubmitScoreUseCase(leaderboard, clock, users),
             cache,
           ),
-          'SubmitScoreUseCase',
-          logger,
-          clock,
-          (input) => ({ gameId: input.gameId, levelId: input.levelId }),
-          (output) => ({ gameId: output.gameId, score: output.score }),
+          {
+            name: 'SubmitScoreUseCase',
+            logger,
+            clock,
+            summarizeInput: (input) => ({
+              gameId: input.gameId,
+              levelId: input.levelId,
+            }),
+            summarizeOutput: (output) => ({
+              gameId: output.gameId,
+              score: output.score,
+            }),
+          },
         ),
     },
     {
@@ -301,27 +373,30 @@ type LeaderboardCache = CachingUseCaseDecorator<
       provide: LIST_LEVELS_USE_CASE,
       inject: [LEVEL_REPOSITORY, LOGGER_PORT, CLOCK_PORT],
       useFactory: (levels: ILevelRepository, logger: ILogger, clock: IClock) =>
-        new LoggingUseCaseDecorator(
-          new ListLevelsUseCase(levels),
-          'ListLevelsUseCase',
+        decorateUseCase(new ListLevelsUseCase(levels), {
+          name: 'ListLevelsUseCase',
           logger,
           clock,
-          (input) => ({ gameId: input.gameId }),
-          (output) => ({ count: output.levels.length }),
-        ),
+          retryAttempts: 2,
+          summarizeInput: (input) => ({ gameId: input.gameId }),
+          summarizeOutput: (output) => ({ count: output.levels.length }),
+        }),
     },
     {
       provide: GET_LEVEL_USE_CASE,
       inject: [LEVEL_REPOSITORY, LOGGER_PORT, CLOCK_PORT],
       useFactory: (levels: ILevelRepository, logger: ILogger, clock: IClock) =>
-        new LoggingUseCaseDecorator(
-          new GetLevelUseCase(levels),
-          'GetLevelUseCase',
+        decorateUseCase(new GetLevelUseCase(levels), {
+          name: 'GetLevelUseCase',
           logger,
           clock,
-          (input) => ({ gameId: input.gameId, levelId: input.levelId }),
-          (output) => ({ version: output.version }),
-        ),
+          retryAttempts: 2,
+          summarizeInput: (input) => ({
+            gameId: input.gameId,
+            levelId: input.levelId,
+          }),
+          summarizeOutput: (output) => ({ version: output.version }),
+        }),
     },
     {
       provide: UPSERT_LEVEL_USE_CASE,
@@ -332,21 +407,28 @@ type LeaderboardCache = CachingUseCaseDecorator<
         logger: ILogger,
         clock: IClock,
       ) =>
-        new LoggingUseCaseDecorator(
+        decorateAuthorizedUseCase(
           new UpsertLevelUseCase(levels, specRegistry),
-          'UpsertLevelUseCase',
-          logger,
-          clock,
-          (input) => ({
-            gameId: input.gameId,
-            levelId: input.levelId,
-            version: input.version,
-          }),
-          (output) => ({
-            gameId: output.gameId,
-            levelId: output.levelId,
-            version: output.version,
-          }),
+          {
+            allowedRoles: ['admin'],
+            deniedMessage: 'Admin privileges are required to modify levels',
+          },
+          {
+            name: 'UpsertLevelUseCase',
+            logger,
+            clock,
+            retryAttempts: 2,
+            summarizeInput: (input) => ({
+              gameId: input.gameId,
+              levelId: input.levelId,
+              version: input.version,
+            }),
+            summarizeOutput: (output) => ({
+              gameId: output.gameId,
+              levelId: output.levelId,
+              version: output.version,
+            }),
+          },
         ),
     },
   ],
