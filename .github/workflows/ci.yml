@@ -10,8 +10,8 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -20,6 +20,8 @@ jobs:
         run: npm run lint:check
       - name: Type check
         run: npm run typecheck
+      - name: Test naming convention (should_X_when_Y)
+        run: npm run lint:tests
       - name: Architecture rules (Clean Architecture dependency rule)
         run: npm run lint:arch
       - name: Tests
@@ -29,10 +31,10 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
