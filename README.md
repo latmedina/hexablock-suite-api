@@ -17,14 +17,14 @@ Built with **TypeScript**, **NestJS 11**, **Prisma 6**, and **PostgreSQL 16**, t
 
 ## Architecture
 
-The API follows **Clean Architecture** with four concentric layers. Dependencies strictly point inwards and are enforced on every pull request by `dependency-cruiser` (`npm run lint:arch`):
+The API follows **Clean Architecture** with four concentric layers. Dependencies strictly point inwards, and **Layer 4 (`src/infrastructure`) and HTTP controllers (`src/adapters/controllers`) never import Layer 1 (`src/domain`) directly**. All rules are enforced on every pull request by `dependency-cruiser` (`npm run lint:arch`):
 
 | Layer | Folder | Responsibility | Allowed imports |
 | --- | --- | --- | --- |
 | 1. Entities / Domain | `src/domain` | Entities, value validators, pure merge/ranking/level-spec rules, `DomainError` hierarchy | `src/domain` only (pure TypeScript) |
-| 2. Use Cases / Application | `src/application` | Framework-free `IUseCase<TIn, TOut>` classes, ports (DIP), AOP Decorators | `src/domain`, `src/application` |
-| 3. Interface Adapters | `src/adapters` | NestJS controllers, DTOs, guards, mappers, Prisma & InMemory repository adapters | Layers 1–3 |
-| 4. Frameworks & Drivers | `src/infrastructure` | `PrismaService`, `JwtTokenService`, `ScryptPasswordHasher`, env config, `ProblemDetailsExceptionFilter`, `ConsoleLogger` | Anything |
+| 2. Use Cases / Application | `src/application` | Framework-free `IUseCase<TIn, TOut>` classes, Request/Response models, ports (DIP), AOP Decorators | `src/domain`, `src/application` |
+| 3. Interface Adapters | `src/adapters` | NestJS controllers (talking strictly to Layer 2 use cases & Layer 3 mappers), DTOs, guards, RFC 7807 `problem-details.mapper`, Prisma & InMemory repository adapters | Layers 1–3 (`controllers` ↛ `domain`) |
+| 4. Frameworks & Drivers | `src/infrastructure` | `PrismaService`, `JwtTokenService`, `ScryptPasswordHasher`, env config, `ProblemDetailsExceptionFilter`, `ConsoleLogger` | Layers 2–3 (`infrastructure` ↛ `domain`) |
 | Composition Root | `src/app.module.ts`, `src/app.setup.ts`, `src/main.ts` | Dependency wiring via `useFactory`, AOP decorator composition, Swagger setup | Anything |
 
 ![Clean Architecture Diagram](docs/diagrams/clean-architecture.png)
@@ -48,7 +48,7 @@ export interface LevelDefinition<TSpec = unknown> {
 ```
 
 - The API validates the common header (`gameId`, `levelId`, `order`, `version`) once and delegates `spec` validation to a Strategy registered per `gameId` in `LevelSpecValidatorRegistry` (`HexaFitSpecValidator`, `HexaSortSpecValidator`).
-- Adding a fifth game to the suite requires registering one new `ILevelSpecValidator` without modifying any controller, repository, or use case (paired with the client's [`docs/EXTENSIBILITY.md`](https://github.com/latmedina/hexablock-suite-app/blob/develop/docs/EXTENSIBILITY.md)).
+- Adding a fifth game to the suite requires registering one new `ILevelSpecValidator` without modifying any controller, repository, or use case (paired with the client's [`docs/EXTENSIBILITY.md`](https://github.com/latmedina/hexablock-suite-app/blob/main/docs/EXTENSIBILITY.md)).
 
 ## API Endpoints & Swagger
 
@@ -91,12 +91,11 @@ export interface LevelDefinition<TSpec = unknown> {
   provide: REGISTER_USER_USE_CASE,
   inject: [USER_REPOSITORY, PASSWORD_HASHER, TOKEN_SERVICE, LOGGER_PORT, CLOCK_PORT],
   useFactory: (users, hasher, tokens, logger, clock) =>
-    new LoggingUseCaseDecorator(
-      new RegisterUserUseCase(users, hasher, tokens),
-      'RegisterUserUseCase',
+    decorateUseCase(new RegisterUserUseCase(users, hasher, tokens), {
+      name: 'RegisterUserUseCase',
       logger,
       clock,
-    ),
+    }),
 }
 ```
 
@@ -112,7 +111,7 @@ Cross-cutting concerns are implemented using the **SOLID Decorator strategy** ov
 | Centralized error handling | [`ErrorHandlingUseCaseDecorator`](src/application/aspects/ErrorHandlingUseCaseDecorator.ts) | Preserves `DomainError` instances for RFC 7807 mapping, supports error translation hooks, and records unhandled error diagnostics. |
 | Caching & invalidation | [`CachingUseCaseDecorator`](src/application/aspects/CachingUseCaseDecorator.ts) + `CacheInvalidatingUseCaseDecorator` | Caches `GetLeaderboardUseCase` results per `(gameId, levelId, limit)` with TTL and drops cache on `SubmitScoreUseCase`. |
 
-All 9 use cases are wrapped through the DRY generic Composition Root helpers `decorateUseCase<TIn, TOut>` and `decorateAuthorizedUseCase<TIn extends IAuthorizedCommand, TOut>` in [`src/app.module.ts`](src/app.module.ts).
+All 9 use cases are wrapped through the DRY generic Composition Root helpers `decorateUseCase<TIn, TOut>` and `decorateAuthorizedUseCase<TIn extends IAuthorizedCommand, TOut>` in [`src/app.module.ts`](src/app.module.ts) using **S-T-A-S nesting order**: `RoleAuthorization` (outermost, on Progress, Leaderboard & Levels) → `Logging` → `ErrorHandling` → `Retry` → `UseCase` (keeping `Retry` inside `ErrorHandling` prevents false unhandled-error logs when a transient retry recovers).
 
 ## Getting Started
 
