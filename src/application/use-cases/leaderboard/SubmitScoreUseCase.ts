@@ -3,6 +3,7 @@ import {
   type LeaderboardEntry,
 } from '../../../domain/entities';
 import { createLeaderboardEntry } from '../../../domain/leaderboard';
+import type { IAuthorizedCommand } from '../../aspects/RoleAuthorizationUseCaseDecorator';
 import type {
   IClock,
   ILeaderboardRepository,
@@ -10,7 +11,7 @@ import type {
 } from '../../ports';
 import type { IUseCase } from '../IUseCase';
 
-export interface SubmitScoreInput {
+export interface SubmitScoreInput extends IAuthorizedCommand {
   readonly userId: string;
   readonly gameId: string;
   readonly levelId?: string;

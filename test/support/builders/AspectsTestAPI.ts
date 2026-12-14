@@ -63,6 +63,7 @@ export class AspectsTestAPI<TInput = unknown, TOutput = unknown> {
   private companionWriteSut?: IUseCase<string, string>;
   private readonly retryDelays: number[] = [];
   private readonly outputs: TOutput[] = [];
+  private readonly errors: unknown[] = [];
   private lastOutput?: TOutput;
   private lastError?: unknown;
 
@@ -164,6 +165,29 @@ export class AspectsTestAPI<TInput = unknown, TOutput = unknown> {
     return this;
   }
 
+  /** Composition Root order: ErrorHandling -> Retry -> UseCase (no false logs on recovered retries). */
+  givenErrorHandledRetriedUseCase(
+    useCaseName: string,
+    maxAttempts: number,
+    baseDelayMs = 25,
+  ): this {
+    const retried = new RetryUseCaseDecorator(
+      { execute: this.innerExecute },
+      maxAttempts,
+      baseDelayMs,
+      (ms) => {
+        this.retryDelays.push(ms);
+        return Promise.resolve();
+      },
+    );
+    this.sut = new ErrorHandlingUseCaseDecorator(
+      retried,
+      useCaseName,
+      this.logger,
+    );
+    return this;
+  }
+
   givenRoleProtectedUseCase(
     this: AspectsTestAPI<IAuthorizedCommand, TOutput>,
     policy: RolePolicy,
@@ -176,6 +200,7 @@ export class AspectsTestAPI<TInput = unknown, TOutput = unknown> {
       );
     } catch (error: unknown) {
       this.lastError = error;
+      this.errors.push(error);
     }
     return this;
   }
@@ -194,6 +219,7 @@ export class AspectsTestAPI<TInput = unknown, TOutput = unknown> {
       this.outputs.push(output);
     } catch (error: unknown) {
       this.lastError = error;
+      this.errors.push(error);
     }
     return this;
   }
@@ -289,6 +315,14 @@ export class AspectsTestAPI<TInput = unknown, TOutput = unknown> {
   thenItShouldFailWithMessage(message: string): this {
     expect(this.lastError).toBeInstanceOf(Error);
     expect((this.lastError as Error).message).toContain(message);
+    return this;
+  }
+
+  thenRecordedErrorMessagesShouldBe(expectedMessages: readonly string[]): this {
+    const messages = this.errors.map((err) =>
+      err instanceof Error ? err.message : String(err),
+    );
+    expect(messages).toEqual(expectedMessages);
     return this;
   }
 }

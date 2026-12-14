@@ -1,10 +1,11 @@
 import type { GameId, Progress } from '../../../domain/entities';
 import { NotFoundError } from '../../../domain/errors';
 import { validateGameId } from '../../../domain/progress';
+import type { IAuthorizedCommand } from '../../aspects/RoleAuthorizationUseCaseDecorator';
 import type { IProgressRepository } from '../../ports';
 import type { IUseCase } from '../IUseCase';
 
-export interface GetProgressInput {
+export interface GetProgressInput extends IAuthorizedCommand {
   readonly userId: string;
   readonly gameId: GameId;
 }

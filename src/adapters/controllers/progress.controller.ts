@@ -72,11 +72,15 @@ export class ProgressController {
     @Req() request: AuthenticatedRequest,
     @Param('gameId') gameId: string,
   ): Promise<ProgressResponseDto> {
-    const userId = request.authUser?.userId;
-    if (!userId) {
+    const authUser = request.authUser;
+    if (!authUser) {
       throw new UnauthorizedError('Authentication is required');
     }
-    const progress = await this.getProgressUseCase.execute({ userId, gameId });
+    const progress = await this.getProgressUseCase.execute({
+      actorRole: authUser.role,
+      userId: authUser.userId,
+      gameId,
+    });
     return toProgressResponseDto(progress);
   }
 
@@ -103,12 +107,13 @@ export class ProgressController {
     @Param('gameId') gameId: string,
     @Body() body: SyncProgressRequestDto,
   ): Promise<ProgressResponseDto> {
-    const userId = request.authUser?.userId;
-    if (!userId) {
+    const authUser = request.authUser;
+    if (!authUser) {
       throw new UnauthorizedError('Authentication is required');
     }
     const progress = await this.syncProgressUseCase.execute({
-      userId,
+      actorRole: authUser.role,
+      userId: authUser.userId,
       gameId,
       highScore: body.highScore,
       levels: body.levels,

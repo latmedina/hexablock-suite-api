@@ -1,9 +1,10 @@
 import type { GameId, LevelProgress, Progress } from '../../../domain/entities';
 import { mergeProgress, validateGameId } from '../../../domain/progress';
+import type { IAuthorizedCommand } from '../../aspects/RoleAuthorizationUseCaseDecorator';
 import type { IClock, IProgressRepository } from '../../ports';
 import type { IUseCase } from '../IUseCase';
 
-export interface SyncProgressInput {
+export interface SyncProgressInput extends IAuthorizedCommand {
   readonly userId: string;
   readonly gameId: GameId;
   readonly highScore: number;

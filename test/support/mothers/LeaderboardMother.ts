@@ -13,6 +13,7 @@ export class LeaderboardMother {
     levelId?: string,
   ): SubmitScoreInput {
     return {
+      actorRole: 'player',
       userId,
       gameId,
       ...(levelId !== undefined ? { levelId } : {}),
@@ -22,6 +23,7 @@ export class LeaderboardMother {
 
   static batchOfLinesScores(count: number): SubmitScoreInput[] {
     return Array.from({ length: count }, (_, index) => ({
+      actorRole: 'player' as const,
       userId: `u-${index}`,
       gameId: 'hexa-lines',
       score: index * 10,

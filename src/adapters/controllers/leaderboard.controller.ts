@@ -82,12 +82,13 @@ export class LeaderboardController {
     @Req() request: AuthenticatedRequest,
     @Body() body: SubmitScoreRequestDto,
   ): Promise<LeaderboardEntryDto> {
-    const userId = request.authUser?.userId;
-    if (!userId) {
+    const authUser = request.authUser;
+    if (!authUser) {
       throw new UnauthorizedError('Authentication is required');
     }
     const entry = await this.submitScoreUseCase.execute({
-      userId,
+      actorRole: authUser.role,
+      userId: authUser.userId,
       gameId: body.gameId,
       ...(body.levelId !== undefined ? { levelId: body.levelId } : {}),
       score: body.score,

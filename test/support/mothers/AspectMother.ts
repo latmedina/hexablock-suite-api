@@ -1,8 +1,10 @@
+import type { ErrorTranslator } from '../../../src/application/aspects/ErrorHandlingUseCaseDecorator';
 import type {
   IAuthorizedCommand,
   RolePolicy,
 } from '../../../src/application/aspects/RoleAuthorizationUseCaseDecorator';
 import type { UserRole } from '../../../src/domain/entities';
+import { ConflictError, ValidationError } from '../../../src/domain/errors';
 
 export interface SensitiveCommand {
   readonly email: string;
@@ -15,7 +17,7 @@ export interface SensitiveResult {
 }
 
 /**
- * Layer 3 — Object Mother for AOP aspect test inputs and policies.
+ * Layer 3 — Object Mother for AOP aspect test inputs, errors, translators, and policies.
  * Static factories returning fresh values per call.
  */
 export class AspectMother {
@@ -46,5 +48,29 @@ export class AspectMother {
 
   static emptyRolePolicy(): RolePolicy {
     return { allowedRoles: [] };
+  }
+
+  static validationError(message = 'bad input'): ValidationError {
+    return new ValidationError(message);
+  }
+
+  static prismaDuplicateError(): Error {
+    return new Error('P2002');
+  }
+
+  static databaseDownError(): Error {
+    return new Error('db down');
+  }
+
+  static transientTimeoutError(): Error {
+    return new Error('timeout');
+  }
+
+  static transientCacheError(): Error {
+    return new Error('transient');
+  }
+
+  static conflictTranslator(): ErrorTranslator {
+    return () => new ConflictError('Already exists');
   }
 }
