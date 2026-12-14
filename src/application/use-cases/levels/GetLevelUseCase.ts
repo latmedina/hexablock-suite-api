@@ -9,14 +9,13 @@ export interface GetLevelInput {
   readonly levelId: string;
 }
 
+export type LevelOutput = LevelDefinition;
+
 /** Fetches a single generic LevelDefinition by (gameId, levelId). */
-export class GetLevelUseCase implements IUseCase<
-  GetLevelInput,
-  LevelDefinition
-> {
+export class GetLevelUseCase implements IUseCase<GetLevelInput, LevelOutput> {
   constructor(private readonly levels: ILevelRepository) {}
 
-  async execute(input: GetLevelInput): Promise<LevelDefinition> {
+  async execute(input: GetLevelInput): Promise<LevelOutput> {
     const gameId = validateLevelGameId(input.gameId);
     const levelId = validateLevelId(input.levelId);
     const found = await this.levels.get(gameId, levelId);

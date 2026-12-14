@@ -19,10 +19,14 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { IUseCase } from '../../application/use-cases/IUseCase';
-import type { GetProgressInput } from '../../application/use-cases/progress/GetProgressUseCase';
-import type { SyncProgressInput } from '../../application/use-cases/progress/SyncProgressUseCase';
-import type { Progress } from '../../domain/entities';
-import { UnauthorizedError } from '../../domain/errors';
+import type {
+  GetProgressInput,
+  ProgressOutput,
+} from '../../application/use-cases/progress/GetProgressUseCase';
+import type {
+  SyncProgressInput,
+  SyncProgressOutput,
+} from '../../application/use-cases/progress/SyncProgressUseCase';
 import { ProblemDetailsResponseDto } from '../dto/auth.dto';
 import {
   ProgressResponseDto,
@@ -30,6 +34,7 @@ import {
 } from '../dto/progress.dto';
 import {
   JwtAuthGuard,
+  requireAuthUser,
   type AuthenticatedRequest,
 } from '../guards/jwt-auth.guard';
 import { toProgressResponseDto } from '../mappers/progress.mapper';
@@ -42,9 +47,15 @@ import { GET_PROGRESS_USE_CASE, SYNC_PROGRESS_USE_CASE } from '../tokens';
 export class ProgressController {
   constructor(
     @Inject(GET_PROGRESS_USE_CASE)
-    private readonly getProgressUseCase: IUseCase<GetProgressInput, Progress>,
+    private readonly getProgressUseCase: IUseCase<
+      GetProgressInput,
+      ProgressOutput
+    >,
     @Inject(SYNC_PROGRESS_USE_CASE)
-    private readonly syncProgressUseCase: IUseCase<SyncProgressInput, Progress>,
+    private readonly syncProgressUseCase: IUseCase<
+      SyncProgressInput,
+      SyncProgressOutput
+    >,
   ) {}
 
   @Get(':gameId')
@@ -72,10 +83,7 @@ export class ProgressController {
     @Req() request: AuthenticatedRequest,
     @Param('gameId') gameId: string,
   ): Promise<ProgressResponseDto> {
-    const authUser = request.authUser;
-    if (!authUser) {
-      throw new UnauthorizedError('Authentication is required');
-    }
+    const authUser = requireAuthUser(request);
     const progress = await this.getProgressUseCase.execute({
       actorRole: authUser.role,
       userId: authUser.userId,
@@ -107,10 +115,7 @@ export class ProgressController {
     @Param('gameId') gameId: string,
     @Body() body: SyncProgressRequestDto,
   ): Promise<ProgressResponseDto> {
-    const authUser = request.authUser;
-    if (!authUser) {
-      throw new UnauthorizedError('Authentication is required');
-    }
+    const authUser = requireAuthUser(request);
     const progress = await this.syncProgressUseCase.execute({
       actorRole: authUser.role,
       userId: authUser.userId,

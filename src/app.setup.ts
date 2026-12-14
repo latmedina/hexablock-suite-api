@@ -4,14 +4,17 @@ import {
   type ValidationError as NestValidationError,
 } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { ValidationError, type FieldValidationError } from './domain/errors';
+import {
+  createValidationProblemError,
+  type FieldErrorDto,
+} from './adapters/mappers/problem-details.mapper';
 import { ProblemDetailsExceptionFilter } from './infrastructure/filters/problem-details.filter';
 
 function flattenValidationErrors(
   errors: NestValidationError[],
   parentPath = '',
-): FieldValidationError[] {
-  const result: FieldValidationError[] = [];
+): FieldErrorDto[] {
+  const result: FieldErrorDto[] = [];
   for (const error of errors) {
     const field = parentPath
       ? `${parentPath}.${error.property}`
@@ -37,7 +40,7 @@ export function configureApp(app: INestApplication): void {
       forbidNonWhitelisted: true,
       transform: true,
       exceptionFactory: (errors) =>
-        new ValidationError(
+        createValidationProblemError(
           'Request validation failed',
           flattenValidationErrors(errors),
         ),

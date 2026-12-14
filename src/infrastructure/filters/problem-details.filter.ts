@@ -7,25 +7,11 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import {
-  ConflictError,
-  DomainError,
-  ForbiddenError,
-  NotFoundError,
-  UnauthorizedError,
-  ValidationError,
-  type FieldValidationError,
-} from '../../domain/errors';
-
-interface ProblemDetailsBody {
-  readonly type: string;
-  readonly title: string;
-  readonly status: number;
-  readonly detail: string;
-  readonly instance: string;
-  readonly errors?: readonly FieldValidationError[];
-}
-
-const PROBLEM_BASE_URI = 'https://hexablock.dev/problems';
+  PROBLEM_BASE_URI,
+  toDomainProblemDetails,
+  type FieldErrorDto,
+  type ProblemDetailsBody,
+} from '../../adapters/mappers/problem-details.mapper';
 
 /** Global exception filter emitting RFC 7807 `application/problem+json` responses. */
 @Catch()
@@ -48,65 +34,9 @@ export class ProblemDetailsExceptionFilter implements ExceptionFilter {
     exception: unknown,
     instance: string,
   ): ProblemDetailsBody {
-    if (exception instanceof ValidationError) {
-      return {
-        type: `${PROBLEM_BASE_URI}/validation-error`,
-        title: 'Validation Error',
-        status: HttpStatus.BAD_REQUEST,
-        detail: exception.message,
-        instance,
-        ...(exception.fields.length > 0 ? { errors: exception.fields } : {}),
-      };
-    }
-
-    if (exception instanceof UnauthorizedError) {
-      return {
-        type: `${PROBLEM_BASE_URI}/unauthorized`,
-        title: 'Unauthorized',
-        status: HttpStatus.UNAUTHORIZED,
-        detail: exception.message,
-        instance,
-      };
-    }
-
-    if (exception instanceof ForbiddenError) {
-      return {
-        type: `${PROBLEM_BASE_URI}/forbidden`,
-        title: 'Forbidden',
-        status: HttpStatus.FORBIDDEN,
-        detail: exception.message,
-        instance,
-      };
-    }
-
-    if (exception instanceof NotFoundError) {
-      return {
-        type: `${PROBLEM_BASE_URI}/not-found`,
-        title: 'Not Found',
-        status: HttpStatus.NOT_FOUND,
-        detail: exception.message,
-        instance,
-      };
-    }
-
-    if (exception instanceof ConflictError) {
-      return {
-        type: `${PROBLEM_BASE_URI}/conflict`,
-        title: 'Conflict',
-        status: HttpStatus.CONFLICT,
-        detail: exception.message,
-        instance,
-      };
-    }
-
-    if (exception instanceof DomainError) {
-      return {
-        type: `${PROBLEM_BASE_URI}/${exception.code.toLowerCase().replace(/_/g, '-')}`,
-        title: exception.name,
-        status: HttpStatus.UNPROCESSABLE_ENTITY,
-        detail: exception.message,
-        instance,
-      };
+    const domainProblem = toDomainProblemDetails(exception, instance);
+    if (domainProblem !== undefined) {
+      return domainProblem;
     }
 
     if (exception instanceof HttpException) {
@@ -130,7 +60,7 @@ export class ProblemDetailsExceptionFilter implements ExceptionFilter {
     const raw = exception.getResponse();
 
     let detail = exception.message;
-    let errors: FieldValidationError[] | undefined;
+    let errors: FieldErrorDto[] | undefined;
 
     if (typeof raw === 'string') {
       detail = raw;

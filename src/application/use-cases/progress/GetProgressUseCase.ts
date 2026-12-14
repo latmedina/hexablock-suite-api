@@ -10,14 +10,16 @@ export interface GetProgressInput extends IAuthorizedCommand {
   readonly gameId: GameId;
 }
 
+export type ProgressOutput = Progress;
+
 /** Retrieves the authenticated user's progress for a single gameId. */
 export class GetProgressUseCase implements IUseCase<
   GetProgressInput,
-  Progress
+  ProgressOutput
 > {
   constructor(private readonly progresses: IProgressRepository) {}
 
-  async execute(input: GetProgressInput): Promise<Progress> {
+  async execute(input: GetProgressInput): Promise<ProgressOutput> {
     const gameId = validateGameId(input.gameId);
     const progress = await this.progresses.get(input.userId, gameId);
     if (!progress) {

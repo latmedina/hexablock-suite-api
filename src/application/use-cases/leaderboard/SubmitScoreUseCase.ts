@@ -18,10 +18,12 @@ export interface SubmitScoreInput extends IAuthorizedCommand {
   readonly score: number;
 }
 
+export type SubmitScoreOutput = LeaderboardEntry;
+
 /** Records one score for the authenticated player in the ranking of its gameId (and optional levelId). */
 export class SubmitScoreUseCase implements IUseCase<
   SubmitScoreInput,
-  LeaderboardEntry
+  SubmitScoreOutput
 > {
   constructor(
     private readonly leaderboard: ILeaderboardRepository,
@@ -29,7 +31,7 @@ export class SubmitScoreUseCase implements IUseCase<
     private readonly users?: IUserRepository,
   ) {}
 
-  async execute(input: SubmitScoreInput): Promise<LeaderboardEntry> {
+  async execute(input: SubmitScoreInput): Promise<SubmitScoreOutput> {
     const base = createLeaderboardEntry(
       input.userId,
       input.gameId,
