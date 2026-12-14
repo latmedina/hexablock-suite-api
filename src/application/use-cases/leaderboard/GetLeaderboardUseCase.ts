@@ -11,14 +11,16 @@ export interface GetLeaderboardInput {
   readonly limit?: number;
 }
 
+export type GetLeaderboardOutput = LeaderboardResult;
+
 /** Returns the top scores of one ranking: never mixes games, nor levels with game-wide scores. */
 export class GetLeaderboardUseCase implements IUseCase<
   GetLeaderboardInput,
-  LeaderboardResult
+  GetLeaderboardOutput
 > {
   constructor(private readonly leaderboard: ILeaderboardRepository) {}
 
-  async execute(input: GetLeaderboardInput): Promise<LeaderboardResult> {
+  async execute(input: GetLeaderboardInput): Promise<GetLeaderboardOutput> {
     const query = normalizeLeaderboardQuery(input);
     const entries = await this.leaderboard.top(
       query.gameId,

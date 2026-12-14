@@ -20,11 +20,14 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { IUseCase } from '../../application/use-cases/IUseCase';
-import type { GetLeaderboardInput } from '../../application/use-cases/leaderboard/GetLeaderboardUseCase';
-import type { SubmitScoreInput } from '../../application/use-cases/leaderboard/SubmitScoreUseCase';
-import type { LeaderboardEntry } from '../../domain/entities';
-import { UnauthorizedError } from '../../domain/errors';
-import type { LeaderboardResult } from '../../domain/leaderboard';
+import type {
+  GetLeaderboardInput,
+  GetLeaderboardOutput,
+} from '../../application/use-cases/leaderboard/GetLeaderboardUseCase';
+import type {
+  SubmitScoreInput,
+  SubmitScoreOutput,
+} from '../../application/use-cases/leaderboard/SubmitScoreUseCase';
 import { ProblemDetailsResponseDto } from '../dto/auth.dto';
 import {
   LeaderboardEntryDto,
@@ -34,6 +37,7 @@ import {
 } from '../dto/leaderboard.dto';
 import {
   JwtAuthGuard,
+  requireAuthUser,
   type AuthenticatedRequest,
 } from '../guards/jwt-auth.guard';
 import {
@@ -49,12 +53,12 @@ export class LeaderboardController {
     @Inject(SUBMIT_SCORE_USE_CASE)
     private readonly submitScoreUseCase: IUseCase<
       SubmitScoreInput,
-      LeaderboardEntry
+      SubmitScoreOutput
     >,
     @Inject(GET_LEADERBOARD_USE_CASE)
     private readonly getLeaderboardUseCase: IUseCase<
       GetLeaderboardInput,
-      LeaderboardResult
+      GetLeaderboardOutput
     >,
   ) {}
 
@@ -82,12 +86,10 @@ export class LeaderboardController {
     @Req() request: AuthenticatedRequest,
     @Body() body: SubmitScoreRequestDto,
   ): Promise<LeaderboardEntryDto> {
-    const userId = request.authUser?.userId;
-    if (!userId) {
-      throw new UnauthorizedError('Authentication is required');
-    }
+    const authUser = requireAuthUser(request);
     const entry = await this.submitScoreUseCase.execute({
-      userId,
+      actorRole: authUser.role,
+      userId: authUser.userId,
       gameId: body.gameId,
       ...(body.levelId !== undefined ? { levelId: body.levelId } : {}),
       score: body.score,

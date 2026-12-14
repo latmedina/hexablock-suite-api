@@ -10,6 +10,7 @@ export class ProgressMother {
     overrides: Partial<SyncProgressInput> = {},
   ): SyncProgressInput {
     return {
+      actorRole: 'player',
       userId: 'user-1',
       gameId: 'hexa-lines',
       highScore: 3440,
@@ -20,6 +21,7 @@ export class ProgressMother {
 
   static initialFitSync(): SyncProgressInput {
     return {
+      actorRole: 'player',
       userId: 'user-1',
       gameId: 'hexa-fit',
       highScore: 900,
@@ -31,6 +33,7 @@ export class ProgressMother {
 
   static improvedStarsLowerScoreFitSync(): SyncProgressInput {
     return {
+      actorRole: 'player',
       userId: 'user-1',
       gameId: 'hexa-fit',
       highScore: 700,
@@ -41,6 +44,6 @@ export class ProgressMother {
   }
 
   static queryFor(gameId: string, userId = 'user-1'): GetProgressInput {
-    return { userId, gameId };
+    return { actorRole: 'player', userId, gameId };
   }
 }

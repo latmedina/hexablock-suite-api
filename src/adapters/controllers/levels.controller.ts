@@ -21,14 +21,18 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { IUseCase } from '../../application/use-cases/IUseCase';
-import type { GetLevelInput } from '../../application/use-cases/levels/GetLevelUseCase';
+import type {
+  GetLevelInput,
+  LevelOutput,
+} from '../../application/use-cases/levels/GetLevelUseCase';
 import type {
   ListLevelsInput,
   ListLevelsOutput,
 } from '../../application/use-cases/levels/ListLevelsUseCase';
-import type { UpsertLevelInput } from '../../application/use-cases/levels/UpsertLevelUseCase';
-import type { LevelDefinition } from '../../domain/entities';
-import { UnauthorizedError } from '../../domain/errors';
+import type {
+  UpsertLevelInput,
+  UpsertLevelOutput,
+} from '../../application/use-cases/levels/UpsertLevelUseCase';
 import { ProblemDetailsResponseDto } from '../dto/auth.dto';
 import {
   LevelDefinitionResponseDto,
@@ -39,6 +43,7 @@ import {
 import {
   AdminRoleGuard,
   JwtAuthGuard,
+  requireAuthUser,
   type AuthenticatedRequest,
 } from '../guards/jwt-auth.guard';
 import { toLevelDefinitionDto, toLevelListDto } from '../mappers/levels.mapper';
@@ -58,11 +63,11 @@ export class LevelsController {
       ListLevelsOutput
     >,
     @Inject(GET_LEVEL_USE_CASE)
-    private readonly getLevelUseCase: IUseCase<GetLevelInput, LevelDefinition>,
+    private readonly getLevelUseCase: IUseCase<GetLevelInput, LevelOutput>,
     @Inject(UPSERT_LEVEL_USE_CASE)
     private readonly upsertLevelUseCase: IUseCase<
       UpsertLevelInput,
-      LevelDefinition
+      UpsertLevelOutput
     >,
   ) {}
 
@@ -167,10 +172,7 @@ export class LevelsController {
     @Param('levelId') levelId: string,
     @Body() body: UpsertLevelRequestDto,
   ): Promise<LevelDefinitionResponseDto> {
-    const actorRole = request.authUser?.role;
-    if (!actorRole) {
-      throw new UnauthorizedError('Authentication is required');
-    }
+    const actorRole = requireAuthUser(request).role;
     const saved = await this.upsertLevelUseCase.execute({
       actorRole,
       gameId,

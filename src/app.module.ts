@@ -101,17 +101,14 @@ const realDelay = (ms: number): Promise<void> =>
 
 /**
  * DRY generic Composition Root helper (Seemann Cap. 10 — "Russian dolls" order):
- *   Logging -> Retry (optional, transient infra errors only) -> ErrorHandling -> UseCase
+ *   Logging -> ErrorHandling -> Retry (optional, transient infra errors only) -> UseCase
+ * Keeping Retry inside ErrorHandling prevents duplicate error logs on recovered transient retries.
  */
 function decorateUseCase<TInput, TOutput>(
   useCase: IUseCase<TInput, TOutput>,
   options: DecorateOptions<TInput, TOutput>,
 ): IUseCase<TInput, TOutput> {
-  let decorated: IUseCase<TInput, TOutput> = new ErrorHandlingUseCaseDecorator(
-    useCase,
-    options.name,
-    options.logger,
-  );
+  let decorated: IUseCase<TInput, TOutput> = useCase;
   if ((options.retryAttempts ?? 1) > 1) {
     decorated = new RetryUseCaseDecorator(
       decorated,
@@ -120,6 +117,11 @@ function decorateUseCase<TInput, TOutput>(
       process.env.NODE_ENV === 'test' ? undefined : realDelay,
     );
   }
+  decorated = new ErrorHandlingUseCaseDecorator(
+    decorated,
+    options.name,
+    options.logger,
+  );
   return new LoggingUseCaseDecorator(
     decorated,
     options.name,
@@ -131,8 +133,8 @@ function decorateUseCase<TInput, TOutput>(
 }
 
 /**
- * S-T-A-S Composition Root helper for role-protected commands:
- *   RoleAuthorization (outermost) -> Logging -> Retry -> ErrorHandling -> UseCase
+ * S-T-A-S Composition Root helper for role-protected commands and queries:
+ *   RoleAuthorization (outermost) -> Logging -> ErrorHandling -> Retry -> UseCase
  */
 function decorateAuthorizedUseCase<TInput extends IAuthorizedCommand, TOutput>(
   useCase: IUseCase<TInput, TOutput>,
@@ -144,6 +146,11 @@ function decorateAuthorizedUseCase<TInput extends IAuthorizedCommand, TOutput>(
     policy,
   );
 }
+
+const AUTHENTICATED_PLAYER_POLICY: RolePolicy = {
+  allowedRoles: ['player', 'admin'],
+  deniedMessage: 'Authenticated player privileges are required',
+};
 
 /** Composition root: wires application ports to adapters and wraps use cases with AOP aspects. */
 @Module({
@@ -250,17 +257,21 @@ function decorateAuthorizedUseCase<TInput extends IAuthorizedCommand, TOutput>(
         logger: ILogger,
         clock: IClock,
       ) =>
-        decorateUseCase(new GetProgressUseCase(progresses), {
-          name: 'GetProgressUseCase',
-          logger,
-          clock,
-          retryAttempts: 2,
-          summarizeInput: (input) => ({ gameId: input.gameId }),
-          summarizeOutput: (output) => ({
-            gameId: output.gameId,
-            levelCount: output.levels.length,
-          }),
-        }),
+        decorateAuthorizedUseCase(
+          new GetProgressUseCase(progresses),
+          AUTHENTICATED_PLAYER_POLICY,
+          {
+            name: 'GetProgressUseCase',
+            logger,
+            clock,
+            retryAttempts: 2,
+            summarizeInput: (input) => ({ gameId: input.gameId }),
+            summarizeOutput: (output) => ({
+              gameId: output.gameId,
+              levelCount: output.levels.length,
+            }),
+          },
+        ),
     },
     {
       provide: SYNC_PROGRESS_USE_CASE,
@@ -270,20 +281,24 @@ function decorateAuthorizedUseCase<TInput extends IAuthorizedCommand, TOutput>(
         logger: ILogger,
         clock: IClock,
       ) =>
-        decorateUseCase(new SyncProgressUseCase(progresses, clock), {
-          name: 'SyncProgressUseCase',
-          logger,
-          clock,
-          retryAttempts: 2,
-          summarizeInput: (input) => ({
-            gameId: input.gameId,
-            levelCount: input.levels.length,
-          }),
-          summarizeOutput: (output) => ({
-            gameId: output.gameId,
-            levelCount: output.levels.length,
-          }),
-        }),
+        decorateAuthorizedUseCase(
+          new SyncProgressUseCase(progresses, clock),
+          AUTHENTICATED_PLAYER_POLICY,
+          {
+            name: 'SyncProgressUseCase',
+            logger,
+            clock,
+            retryAttempts: 2,
+            summarizeInput: (input) => ({
+              gameId: input.gameId,
+              levelCount: input.levels.length,
+            }),
+            summarizeOutput: (output) => ({
+              gameId: output.gameId,
+              levelCount: output.levels.length,
+            }),
+          },
+        ),
     },
     {
       provide: LEADERBOARD_REPOSITORY,
@@ -338,11 +353,12 @@ function decorateAuthorizedUseCase<TInput extends IAuthorizedCommand, TOutput>(
         logger: ILogger,
         clock: IClock,
       ) =>
-        decorateUseCase(
+        decorateAuthorizedUseCase(
           new CacheInvalidatingUseCaseDecorator(
             new SubmitScoreUseCase(leaderboard, clock, users),
             cache,
           ),
+          AUTHENTICATED_PLAYER_POLICY,
           {
             name: 'SubmitScoreUseCase',
             logger,

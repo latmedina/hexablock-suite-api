@@ -1,4 +1,5 @@
 import { AspectsTestAPI } from '../../support/builders/AspectsTestAPI';
+import { AspectMother } from '../../support/mothers/AspectMother';
 
 describe('CachingUseCaseDecorator AOP aspect', () => {
   it('should_return_cached_value_within_ttl_and_recompute_after_expiry_when_executed', async () => {
@@ -25,16 +26,21 @@ describe('CachingUseCaseDecorator AOP aspect', () => {
     // Arrange
     const api = new AspectsTestAPI<string, number>()
       .givenControllableClock(1_000_000)
-      .givenInnerFailsOnceThenSucceedsWith(new Error('transient'), 10)
+      .givenInnerFailsOnceThenSucceedsWith(
+        AspectMother.transientCacheError(),
+        10,
+      )
       .givenCachedUseCase(60_000, (key) => key);
 
     // Act
     await api.whenExecutedWith('hexa-sort');
-    api.thenItShouldFailWithMessage('transient');
     await api.whenExecutedWith('hexa-sort');
 
     // Assert
-    api.thenOutputShouldBe(10).thenInnerShouldHaveBeenCalledTimes(2);
+    api
+      .thenRecordedErrorMessagesShouldBe(['transient'])
+      .thenOutputShouldBe(10)
+      .thenInnerShouldHaveBeenCalledTimes(2);
   });
 
   it('should_invalidate_cache_when_companion_write_command_succeeds', async () => {

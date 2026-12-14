@@ -1,6 +1,5 @@
 import jwt, { type JwtPayload, type SignOptions } from 'jsonwebtoken';
 import type { ITokenService, TokenPayload } from '../../application/ports';
-import type { UserRole } from '../../domain/entities';
 
 interface RawTokenClaims extends JwtPayload {
   sub: string;
@@ -34,7 +33,8 @@ export class JwtTokenService implements ITokenService {
         return Promise.resolve(undefined);
       }
 
-      const role: UserRole = decoded.role === 'admin' ? 'admin' : 'player';
+      const role: TokenPayload['role'] =
+        decoded.role === 'admin' ? 'admin' : 'player';
       return Promise.resolve({ userId: decoded.sub, role });
     } catch {
       return Promise.resolve(undefined);

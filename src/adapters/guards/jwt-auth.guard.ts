@@ -13,6 +13,14 @@ export interface AuthenticatedRequest extends Request {
   authUser?: TokenPayload;
 }
 
+/** Extracts the authenticated token payload from a guarded request or throws UnauthorizedError. */
+export function requireAuthUser(request: AuthenticatedRequest): TokenPayload {
+  if (!request.authUser) {
+    throw new UnauthorizedError('Authentication is required');
+  }
+  return request.authUser;
+}
+
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(

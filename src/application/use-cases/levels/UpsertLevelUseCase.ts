@@ -16,20 +16,22 @@ export interface UpsertLevelInput extends IAuthorizedCommand {
   readonly spec: unknown;
 }
 
+export type UpsertLevelOutput = LevelDefinition;
+
 /**
  * Creates or updates a level definition after validating the game-specific spec schema.
  * Role authorization is enforced externally by RoleAuthorizationUseCaseDecorator (AOP by design).
  */
 export class UpsertLevelUseCase implements IUseCase<
   UpsertLevelInput,
-  LevelDefinition
+  UpsertLevelOutput
 > {
   constructor(
     private readonly levels: ILevelRepository,
     private readonly specValidators: LevelSpecValidatorRegistry,
   ) {}
 
-  async execute(input: UpsertLevelInput): Promise<LevelDefinition> {
+  async execute(input: UpsertLevelInput): Promise<UpsertLevelOutput> {
     const validated = validateLevelDefinition(
       {
         gameId: input.gameId,
